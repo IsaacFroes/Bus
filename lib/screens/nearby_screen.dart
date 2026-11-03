@@ -9,6 +9,7 @@ import '../models.dart';
 import '../widgets/bus_map.dart';
 import '../widgets/common.dart';
 import '../widgets/line_badge.dart';
+import '../widgets/split_view.dart';
 import 'metro_line_page.dart';
 import 'stop_page.dart';
 import 'stop_search.dart';
@@ -130,22 +131,11 @@ class _NearbyScreenState extends State<NearbyScreen> {
         final app = AppScope.of(context);
         final nearby = _nearby(app.stops);
         final metro = _nearbyMetro(app.metroStops);
-        return LayoutBuilder(builder: (context, constraints) {
-          final map = _buildMap(nearby, metro);
-          final list = _buildList(nearby, metro);
-          if (constraints.maxWidth >= 900) {
-            return Row(children: [
-              Expanded(child: map),
-              const VerticalDivider(width: 1),
-              SizedBox(width: 420, child: list),
-            ]);
-          }
-          return Column(children: [
-            SizedBox(height: constraints.maxHeight * 0.4, child: map),
-            const Divider(height: 1),
-            Expanded(child: list),
-          ]);
-        });
+        return MapListSplit(
+          id: 'nearby',
+          map: _buildMap(nearby, metro),
+          list: _buildList(nearby, metro),
+        );
       })),
     );
   }
@@ -157,6 +147,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
         initialCenter: _origin ?? salamancaCenter,
         initialZoom: 16,
         minZoom: 11,
+        maxZoom: maxMapZoom,
         onMapReady: () {
           _mapReady = true;
           _moveMap();
@@ -218,7 +209,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
             title: Text(stop.name),
             subtitle: Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: LineBadgeRow(stop.regularLines, size: 20),
+              child: LineDestinationList(AppScope.of(context).destinationsAt(stop.ref)),
             ),
             trailing: FavoriteButton(stopRef: stop.ref),
           ),

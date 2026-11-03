@@ -35,6 +35,27 @@ class AppState extends ChangeNotifier {
   List<MetroStopPlace> metroStops = const [];
   MetroLine? metroLine(String id) => metroLines.where((l) => l.id == id).firstOrNull;
 
+  /// City line directions, bundled with the app.
+  Map<String, List<CityDirection>> _directions = const {};
+  Map<String, List<CityDirection>> _directionsAtStop = const {};
+
+  List<CityDirection> directions(String lineRef) => _directions[lineRef] ?? const [];
+
+  /// Each line serving [stopRef] with where it's heading from there, e.g.
+  /// (10, "Vistahermosa"); null when the direction isn't known.
+  List<(String, String?)> destinationsAt(String stopRef) {
+    final stop = this.stop(stopRef);
+    if (stop == null) return const [];
+    final known = _directionsAtStop[stopRef] ?? const [];
+    return [
+      for (final line in stop.regularLines)
+        if (known.where((d) => d.lineRef == line).toList() case final dirs when dirs.isNotEmpty)
+          for (final dest in {for (final d in dirs) d.destination}) (line, dest)
+        else
+          (line, null),
+    ];
+  }
+
   /// Last known device position (GPS only, never a point picked on a map).
   LatLng? userLocation;
   Future<LocationResult>? _locating;
@@ -61,6 +82,17 @@ class AppState extends ChangeNotifier {
     _favorites = _prefs!.getStringList(_kFavorites) ?? [];
     metroLines = MetroLine.parseAll(await rootBundle.loadString('assets/metro.json'));
     metroStops = MetroStopPlace.index(metroLines);
+    _directions = CityDirection.parseAll(
+        jsonDecode(await rootBundle.loadString('assets/city_directions.json')) as Map<String, dynamic>);
+    final atStop = <String, List<CityDirection>>{};
+    for (final dirs in _directions.values) {
+      for (final d in dirs) {
+        for (final s in d.stops) {
+          atStop.putIfAbsent(s, () => []).add(d);
+        }
+      }
+    }
+    _directionsAtStop = atStop;
     final cached = _prefs!.getString(_kCatalog);
     if (cached != null) {
       try {

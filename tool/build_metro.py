@@ -304,6 +304,7 @@ def simplify(path, tolerance_m=4):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     refresh = "--refresh" in sys.argv
     source = json.loads(SOURCE.read_text(encoding="utf-8"))
     rel_ids = sorted({d["osm"] for l in source["lines"] for d in l["directions"] if d.get("osm")})

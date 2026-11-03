@@ -7,6 +7,12 @@ import 'line_badge.dart';
 /// Plaza Mayor, used as the default map centre.
 const salamancaCenter = LatLng(40.96500, -5.66400);
 
+/// OpenStreetMap serves tiles up to zoom 19; past that they are upscaled.
+const _maxTileZoom = 19;
+
+/// How far maps let the user zoom in (every MapOptions should use it).
+const maxMapZoom = 20.0;
+
 /// OpenStreetMap base map with attribution; layers go in [children].
 class BusMap extends StatelessWidget {
   const BusMap({
@@ -29,7 +35,8 @@ class BusMap extends StatelessWidget {
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.isaac.salamanca_bus',
-          maxZoom: 19,
+          // Without this, zooming past 19 left a blank (white) map.
+          maxNativeZoom: _maxTileZoom,
           tileBuilder: Theme.of(context).brightness == Brightness.dark ? darkModeTileBuilder : null,
         ),
         ...children,

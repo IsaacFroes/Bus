@@ -7,6 +7,7 @@ import '../widgets/auto_refresh.dart';
 import '../widgets/bus_map.dart';
 import '../widgets/common.dart';
 import '../widgets/line_badge.dart';
+import '../widgets/split_view.dart';
 import 'stop_page.dart';
 
 /// A line's route on the map, its live buses, and its stops in order.
@@ -24,6 +25,7 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
   final _map = MapController();
   List<Vehicle> _vehicles = const [];
   String? _selectedStop;
+  int _direction = 0;
 
   @override
   Duration get refreshInterval => const Duration(seconds: 10);
@@ -72,28 +74,38 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
           }
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final route = snap.data!;
-          return LayoutBuilder(builder: (context, constraints) {
-            final map = _buildMap(route);
-            final list = _buildStopList(route);
-            if (constraints.maxWidth >= 900) {
-              return Row(children: [
-                Expanded(child: map),
-                const VerticalDivider(width: 1),
-                SizedBox(width: 400, child: list),
-              ]);
-            }
-            return Column(children: [
-              SizedBox(height: constraints.maxHeight * 0.45, child: map),
-              const Divider(height: 1),
-              Expanded(child: list),
-            ]);
-          });
+          return MapListSplit(
+            id: 'line',
+            mapFraction: 0.45,
+            listWidth: 400,
+            map: _buildMap(route, _visibleStops(route)),
+            list: _buildStopList(route),
+          );
         },
       ),
     );
   }
 
-  Widget _buildMap(LineRoute route) {
+  /// The selected direction's stops in order, then any stops of the route
+  /// that no direction lists (e.g. after a route change).
+  ({List<RouteStop> ordered, List<RouteStop> other}) _split(LineRoute route) {
+    final dirs = AppScope.of(context).directions(widget.lineRef);
+    if (dirs.isEmpty) return (ordered: route.stops, other: const []);
+    final byRef = {for (final s in route.stops) s.ref: s};
+    final dir = dirs[_direction.clamp(0, dirs.length - 1)];
+    final listed = {for (final d in dirs) ...d.stops};
+    return (
+      ordered: [for (final r in dir.stops) ?byRef[r]],
+      other: [for (final s in route.stops) if (!listed.contains(s.ref)) s],
+    );
+  }
+
+  List<RouteStop> _visibleStops(LineRoute route) {
+    final split = _split(route);
+    return [...split.ordered, ...split.other];
+  }
+
+  Widget _buildMap(LineRoute route, List<RouteStop> stops) {
     final color = LineColors.of(widget.lineRef);
     final points = route.path.isNotEmpty ? route.path : [for (final s in route.stops) s.position];
     return BusMap(
@@ -102,6 +114,7 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
         initialCenter: salamancaCenter,
         initialZoom: 13,
         minZoom: 11,
+        maxZoom: maxMapZoom,
         initialCameraFit: points.length >= 2
             ? CameraFit.bounds(bounds: LatLngBounds.fromPoints(points), padding: const EdgeInsets.all(32))
             : null,
@@ -118,7 +131,7 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
             ),
           ]),
         MarkerLayer(markers: [
-          for (final s in route.stops)
+          for (final s in stops)
             stopMarker(
               s.position,
               color: color,
@@ -135,55 +148,92 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
     final app = AppScope.of(context);
     final theme = Theme.of(context);
     final color = LineColors.of(widget.lineRef);
-    final ordered = route.path.isNotEmpty;
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 24),
-      itemCount: route.stops.length + 1,
-      itemBuilder: (context, i) {
-        if (i == 0) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(
-              '${route.stops.length} stops · ${_vehicles.length} buses running',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
-            ),
-          );
-        }
-        final s = route.stops[i - 1];
-        final transfers = (app.stop(s.ref)?.regularLines ?? const <String>[])
-            .where((l) => l != widget.lineRef)
-            .toList();
-        return InkWell(
-          onTap: () => _selectStop(s, moveMap: true),
-          child: IntrinsicHeight(
-            child: Row(children: [
-              SizedBox(
-                width: 48,
-                child: ordered
-                    ? _TimelineDot(color: color, first: i == 1, last: i == route.stops.length)
-                    : Icon(Icons.place_outlined, color: color),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(s.name, style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: s.ref == _selectedStop ? FontWeight.bold : null,
-                    )),
-                    const SizedBox(height: 2),
-                    Row(children: [
-                      Text('#${s.ref}', style: theme.textTheme.bodySmall),
-                      const SizedBox(width: 8),
-                      Expanded(child: LineBadgeRow(transfers, size: 16)),
-                    ]),
+    final dirs = app.directions(widget.lineRef);
+    final split = _split(route);
+    final ordered = split.ordered;
+    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline);
+
+    Widget stopTile(RouteStop s, {Widget? leading}) {
+      final transfers = (app.stop(s.ref)?.regularLines ?? const <String>[]).where((l) => l != widget.lineRef).toList();
+      return InkWell(
+        onTap: () => _selectStop(s, moveMap: true),
+        child: IntrinsicHeight(
+          child: Row(children: [
+            SizedBox(width: 48, child: leading ?? Icon(Icons.place_outlined, color: color)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(s.name,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: s.ref == _selectedStop ? FontWeight.bold : null,
+                      )),
+                  const SizedBox(height: 2),
+                  Row(children: [
+                    Text('#${s.ref}', style: theme.textTheme.bodySmall),
+                    const SizedBox(width: 8),
+                    Expanded(child: LineBadgeRow(transfers, size: 16)),
                   ]),
-                ),
+                ]),
               ),
-              FavoriteButton(stopRef: s.ref),
+            ),
+            FavoriteButton(stopRef: s.ref),
+          ]),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        if (dirs.length == 2)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: [
+                for (final (i, d) in dirs.indexed)
+                  ButtonSegment(value: i, label: Text('To ${d.destination}', overflow: TextOverflow.ellipsis)),
+              ],
+              selected: {_direction.clamp(0, 1)},
+              onSelectionChanged: (sel) => setState(() => _direction = sel.first),
+            ),
+          )
+        else if (dirs.length > 2)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final (i, d) in dirs.indexed)
+                ChoiceChip(
+                  label: Text(d.name),
+                  selected: i == _direction,
+                  onSelected: (_) => setState(() => _direction = i),
+                ),
             ]),
           ),
-        );
-      },
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Text(
+            dirs.isEmpty
+                ? '${route.stops.length} stops (both directions) · ${_vehicles.length} buses running'
+                : '${dirs[_direction.clamp(0, dirs.length - 1)].name} · ${ordered.length} stops · '
+                    '${_vehicles.length} buses running',
+            style: muted,
+          ),
+        ),
+        for (final (i, s) in ordered.indexed)
+          stopTile(s,
+              leading: dirs.isEmpty && route.path.isEmpty
+                  ? null
+                  : _TimelineDot(color: color, first: i == 0, last: i == ordered.length - 1)),
+        if (split.other.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text('Other stops on this line', style: muted),
+          ),
+          for (final s in split.other) stopTile(s),
+        ],
+      ],
     );
   }
 }

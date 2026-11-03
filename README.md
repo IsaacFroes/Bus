@@ -1,4 +1,4 @@
-# Salamanca Bus
+# Buses de Salamanca
 
 Live arrivals for Salamanca's city buses (Salamanca de Transportes). Flutter app
 targeting Android and Windows, with iOS planned.
@@ -31,6 +31,16 @@ the operator's site uses for its live map. They are undocumented and could chang
 
 The line and stop catalog is cached locally, so the app starts without a connection.
 Map tiles come from OpenStreetMap.
+
+### City line directions
+
+The route files list a line's stops along its corridor with both directions mixed together.
+[tool/build_city_directions.py](tool/build_city_directions.py) builds `assets/city_directions.json`
+with each direction's stops in travel order: from OpenStreetMap's route relations, which carry
+the city stop numbers, plus live arrivals (each bus reports its direction) for stops OSM is
+missing. Reinforcement lines 26 and 28 take their directions from lines 13 and 10. Run it during
+the day, when buses are running, and again when the operator changes a route; stops it doesn't
+know about still appear in the app, under "Other stops".
 
 ### Metropolitan timetables
 

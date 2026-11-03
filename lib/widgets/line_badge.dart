@@ -70,6 +70,33 @@ class LineBadge extends StatelessWidget {
   }
 }
 
+/// Lines at a stop with where each is heading: [10] Vistahermosa.
+class LineDestinationList extends StatelessWidget {
+  const LineDestinationList(this.entries, {super.key, this.size = 20});
+
+  final List<(String, String?)> entries;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 4,
+      children: [
+        for (final (line, dest) in entries)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            LineBadge(line, size: size),
+            if (dest != null) ...[
+              const SizedBox(width: 4),
+              Text(dest, style: style),
+            ],
+          ]),
+      ],
+    );
+  }
+}
+
 /// A wrapped row of small line badges.
 class LineBadgeRow extends StatelessWidget {
   const LineBadgeRow(this.lineRefs, {super.key, this.size = 22});

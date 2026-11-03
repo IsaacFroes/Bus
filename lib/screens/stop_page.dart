@@ -9,6 +9,7 @@ import '../widgets/auto_refresh.dart';
 import '../widgets/bus_map.dart';
 import '../widgets/common.dart';
 import '../widgets/line_badge.dart';
+import '../widgets/split_view.dart';
 
 void openStop(BuildContext context, String stopRef) {
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => StopPage(stopRef: stopRef)));
@@ -80,21 +81,13 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
             ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2))
             : null,
       ),
-      body: LayoutBuilder(builder: (context, constraints) {
-        final map = stop == null ? const SizedBox.shrink() : _buildMap(stop);
-        final list = _buildList(stop);
-        if (constraints.maxWidth >= 900) {
-          return Row(children: [
-            Expanded(child: map),
-            const VerticalDivider(width: 1),
-            SizedBox(width: 440, child: list),
-          ]);
-        }
-        return Column(children: [
-          SizedBox(height: constraints.maxHeight * 0.33, child: map),
-          Expanded(child: list),
-        ]);
-      }),
+      body: MapListSplit(
+        id: 'stop',
+        mapFraction: 0.33,
+        listWidth: 440,
+        map: stop == null ? const SizedBox.shrink() : _buildMap(stop),
+        list: _buildList(stop),
+      ),
     );
   }
 
@@ -108,7 +101,7 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
         if (a.vehiclePosition != null && seen.add(a.vehicleId)) busMarker(a.vehiclePosition!, a.lineRef),
     ];
     return BusMap(
-      options: MapOptions(initialCenter: stop.position, initialZoom: 16, minZoom: 11),
+      options: MapOptions(initialCenter: stop.position, initialZoom: 16, minZoom: 11, maxZoom: maxMapZoom),
       children: [
         MarkerLayer(markers: [stopMarker(stop.position, selected: true), ...buses]),
       ],
@@ -120,6 +113,11 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     final now = DateTime.now();
     final arrivals = _visibleArrivals;
     final lines = stop?.lines ?? const <String>[];
+    // Where each line heads from this stop, for the filter chips.
+    final destinations = <String, String>{};
+    for (final (line, dest) in AppScope.of(context).destinationsAt(widget.stopRef)) {
+      if (dest != null) destinations[line] = destinations.containsKey(line) ? '${destinations[line]} / $dest' : dest;
+    }
 
     Widget body;
     if (_arrivals == null && _error != null) {
@@ -162,7 +160,7 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
                       avatar: CircleAvatar(backgroundColor: LineColors.of(l), radius: 6),
-                      label: Text(l),
+                      label: Text([l, ?destinations[l]].join(' · ')),
                       selected: _lineFilter == l,
                       onSelected: (sel) => setState(() => _lineFilter = sel ? l : null),
                     ),
@@ -227,7 +225,7 @@ class _StopQuickSheetState extends State<StopQuickSheet> {
             ]),
             if (stop != null) ...[
               const SizedBox(height: 8),
-              LineBadgeRow(stop.lines, size: 20),
+              LineDestinationList(app.destinationsAt(stop.ref)),
             ],
             const SizedBox(height: 12),
             FutureBuilder<List<Arrival>>(

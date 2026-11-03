@@ -166,6 +166,35 @@ class RouteStop {
   final LatLng position;
 }
 
+/// One direction of a city line: its stops in travel order.
+///
+/// Built by tool/build_city_directions.py, because the operator's route
+/// files mix both directions' stops together.
+class CityDirection {
+  const CityDirection({required this.lineRef, required this.name, required this.stops});
+
+  final String lineRef;
+
+  /// "Puente Ladrillo → Vistahermosa"; night lines have a route name instead.
+  final String name;
+  final List<String> stops;
+
+  /// Where buses in this direction are heading ("Vistahermosa"); for night
+  /// routes, the route ("Ruta norte").
+  String get destination {
+    if (name.contains(' → ')) return name.split(' → ').last;
+    return RegExp(r'\(([^)]+)\)').firstMatch(name)?.group(1) ?? name;
+  }
+
+  static Map<String, List<CityDirection>> parseAll(Map<String, dynamic> json) => {
+        for (final e in (json['lines'] as Map<String, dynamic>).entries)
+          e.key: [
+            for (final d in e.value as List)
+              CityDirection(lineRef: e.key, name: '${d['name']}', stops: [for (final s in d['stops'] as List) '$s']),
+          ],
+      };
+}
+
 class LineRoute {
   const LineRoute({required this.lineRef, required this.path, required this.stops});
 

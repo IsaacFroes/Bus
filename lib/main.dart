@@ -22,7 +22,7 @@ class SalamancaBusApp extends StatelessWidget {
     return AppScope(
       state: state,
       child: MaterialApp(
-        title: 'Salamanca Bus',
+        title: 'Buses de Salamanca',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.light),
         darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark),

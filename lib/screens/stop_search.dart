@@ -93,12 +93,12 @@ class StopSearchDelegate extends SearchDelegate<void> {
           title: Text(s.name),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Row(children: [
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(
                 here == null ? '#${s.ref}' : '#${s.ref} · ${formatDistance(distanceMeters(here, s.position))}',
               ),
-              const SizedBox(width: 8),
-              Expanded(child: LineBadgeRow(s.regularLines, size: 18)),
+              const SizedBox(height: 4),
+              LineDestinationList(app.destinationsAt(s.ref), size: 18),
             ]),
           ),
           trailing: FavoriteButton(stopRef: s.ref),

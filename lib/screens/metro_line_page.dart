@@ -7,6 +7,7 @@ import '../format.dart';
 import '../metro.dart';
 import '../widgets/bus_map.dart';
 import '../widgets/line_badge.dart';
+import '../widgets/split_view.dart';
 import 'stop_page.dart';
 
 void openMetroLine(BuildContext context, MetroLine line, {MetroDirection? direction, MetroStop? stop}) {
@@ -93,27 +94,12 @@ class _MetroLinePageState extends State<MetroLinePage> {
           ],
         ),
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final map = _buildMap();
-          final panel = _buildPanel();
-          if (constraints.maxWidth >= 900) {
-            return Row(
-              children: [
-                Expanded(child: map),
-                const VerticalDivider(width: 1),
-                SizedBox(width: 440, child: panel),
-              ],
-            );
-          }
-          return Column(
-            children: [
-              SizedBox(height: constraints.maxHeight * 0.32, child: map),
-              const Divider(height: 1),
-              Expanded(child: panel),
-            ],
-          );
-        },
+      body: MapListSplit(
+        id: 'metro-line',
+        mapFraction: 0.32,
+        listWidth: 440,
+        map: _buildMap(),
+        list: _buildPanel(),
       ),
     );
   }
@@ -126,6 +112,7 @@ class _MetroLinePageState extends State<MetroLinePage> {
         initialCenter: salamancaCenter,
         initialZoom: 12.5,
         minZoom: 10,
+        maxZoom: maxMapZoom,
         initialCameraFit: points.length >= 2
             ? CameraFit.bounds(bounds: LatLngBounds.fromPoints(points), padding: const EdgeInsets.all(32))
             : null,

@@ -106,6 +106,7 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
               initialCenter: salamancaCenter,
               initialZoom: 13.5,
               minZoom: 11,
+              maxZoom: maxMapZoom,
               onPositionChanged: (camera, _) {
                 final show = camera.zoom >= _stopsZoom;
                 if (show != _showStops) setState(() => _showStops = show);
