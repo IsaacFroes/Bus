@@ -1,0 +1,163 @@
+import 'dart:convert';
+
+import 'package:flutter/widgets.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'api.dart';
+import 'location.dart';
+import 'models.dart';
+
+/// App-wide state: the line/stop catalog and the user's favorite stops.
+class AppState extends ChangeNotifier {
+  AppState({BusApi? api}) : api = api ?? BusApi();
+
+  static const _kFavorites = 'favorites';
+  static const _kCatalog = 'catalog';
+
+  final BusApi api;
+  SharedPreferences? _prefs;
+
+  List<BusLine> lines = const [];
+  List<BusStop> stops = const [];
+  Map<String, BusStop> _stopsByRef = const {};
+  Map<String, BusLine> _linesByRef = const {};
+  bool loadingCatalog = true;
+  Object? catalogError;
+
+  List<String> _favorites = [];
+  final Map<String, Future<LineRoute>> _routes = {};
+
+  /// Last known device position (GPS only, never a point picked on a map).
+  LatLng? userLocation;
+  Future<LocationResult>? _locating;
+
+  Future<LocationResult> locate() {
+    return _locating ??= locateUser().then((result) {
+      _locating = null;
+      if (result.position != null) {
+        userLocation = result.position;
+        notifyListeners();
+      }
+      return result;
+    });
+  }
+
+  List<String> get favoriteRefs => List.unmodifiable(_favorites);
+  bool isFavorite(String stopRef) => _favorites.contains(stopRef);
+  BusStop? stop(String ref) => _stopsByRef[ref];
+  BusLine? line(String ref) => _linesByRef[ref];
+
+  /// Loads favorites and the cached catalog so the UI can start offline.
+  Future<void> loadLocal() async {
+    _prefs = await SharedPreferences.getInstance();
+    _favorites = _prefs!.getStringList(_kFavorites) ?? [];
+    final cached = _prefs!.getString(_kCatalog);
+    if (cached != null) {
+      try {
+        final j = jsonDecode(cached) as Map<String, dynamic>;
+        _setCatalog(
+          [for (final l in j['lines'] as List) BusLine.fromJson(l)],
+          [for (final s in j['stops'] as List) BusStop.fromJson(s)],
+        );
+        loadingCatalog = false;
+      } catch (_) {
+        // Corrupt cache: ignore, the network refresh will replace it.
+      }
+    }
+  }
+
+  Future<void> refreshCatalog() async {
+    if (stops.isEmpty) {
+      loadingCatalog = true;
+      catalogError = null;
+      notifyListeners();
+    }
+    try {
+      final (newLines, newStops) = await (api.fetchLines(), api.fetchStops()).wait;
+      _setCatalog(newLines, newStops);
+      catalogError = null;
+      await _prefs?.setString(
+        _kCatalog,
+        jsonEncode({
+          'lines': [for (final l in newLines) l.toJson()],
+          'stops': [for (final s in newStops) s.toJson()],
+        }),
+      );
+    } catch (e) {
+      // Keep showing cached data if we have it.
+      if (stops.isEmpty) catalogError = e is ParallelWaitError ? e.errors.$1 ?? e.errors.$2 : e;
+    }
+    loadingCatalog = false;
+    notifyListeners();
+  }
+
+  void _setCatalog(List<BusLine> newLines, List<BusStop> newStops) {
+    newLines.sort((a, b) => compareLineRefs(a.ref, b.ref));
+    lines = newLines;
+    stops = newStops;
+    _linesByRef = {for (final l in newLines) l.ref: l};
+    _stopsByRef = {for (final s in newStops) s.ref: s};
+  }
+
+  void toggleFavorite(String stopRef) {
+    if (!_favorites.remove(stopRef)) _favorites.add(stopRef);
+    _saveFavorites();
+  }
+
+  void insertFavorite(int index, String stopRef) {
+    _favorites.remove(stopRef);
+    _favorites.insert(index.clamp(0, _favorites.length), stopRef);
+    _saveFavorites();
+  }
+
+  /// [newIndex] is the position after removing the item at [oldIndex].
+  void reorderFavorite(int oldIndex, int newIndex) {
+    _favorites.insert(newIndex, _favorites.removeAt(oldIndex));
+    _saveFavorites();
+  }
+
+  void _saveFavorites() {
+    _prefs?.setStringList(_kFavorites, _favorites);
+    notifyListeners();
+  }
+
+  /// Route shape and ordered stops for a line, cached for the session.
+  ///
+  /// Falls back to the unordered stop list when no shape is published.
+  Future<LineRoute> route(String lineRef) {
+    final cached = _routes[lineRef];
+    if (cached != null) return cached;
+    final future = _loadRoute(lineRef);
+    _routes[lineRef] = future;
+    // Don't cache failures, so a retry hits the network again.
+    future.then<void>((_) {}, onError: (Object _) {
+      _routes.remove(lineRef);
+    });
+    return future;
+  }
+
+  Future<LineRoute> _loadRoute(String lineRef) async {
+    try {
+      return await api.fetchRoute(lineRef);
+    } on BusApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+      final lineStops = await api.fetchStops(line: lineRef);
+      return LineRoute(lineRef: lineRef, path: const [], stops: [
+        for (final s in lineStops) RouteStop(ref: s.ref, name: s.name, position: s.position),
+      ]);
+    }
+  }
+}
+
+class AppScope extends InheritedNotifier<AppState> {
+  const AppScope({super.key, required AppState state, required super.child})
+      : super(notifier: state);
+
+  static AppState of(BuildContext context, {bool listen = true}) {
+    final scope = listen
+        ? context.dependOnInheritedWidgetOfExactType<AppScope>()
+        : context.getInheritedWidgetOfExactType<AppScope>();
+    return scope!.notifier!;
+  }
+}

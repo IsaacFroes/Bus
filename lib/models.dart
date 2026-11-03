@@ -1,0 +1,198 @@
+import 'package:latlong2/latlong.dart';
+
+double _toDouble(Object? v) => v is num ? v.toDouble() : double.parse('$v');
+
+/// Orders line refs numerically ("2" before "10").
+int compareLineRefs(String a, String b) {
+  final ia = int.tryParse(a), ib = int.tryParse(b);
+  if (ia != null && ib != null) return ia.compareTo(ib);
+  return a.compareTo(b);
+}
+
+/// Unique line refs, numerically sorted.
+List<String> sortLineRefs(Iterable<String> refs) =>
+    refs.toSet().toList()..sort(compareLineRefs);
+
+enum LineKind { day, night, special }
+
+class BusLine {
+  const BusLine({required this.ref, required this.name});
+
+  final String ref;
+  final String name;
+
+  LineKind get kind {
+    final n = int.tryParse(ref) ?? 0;
+    if (n == 91 || n == 92) return LineKind.night;
+    if (n >= 93) return LineKind.special;
+    return LineKind.day;
+  }
+
+  factory BusLine.fromJson(Map<String, dynamic> j) =>
+      BusLine(ref: '${j['lineRef']}', name: '${j['lineName'] ?? ''}');
+
+  Map<String, dynamic> toJson() => {'lineRef': ref, 'lineName': name};
+}
+
+class BusStop {
+  const BusStop({
+    required this.ref,
+    required this.name,
+    required this.position,
+    required this.lines,
+  });
+
+  final String ref;
+  final String name;
+  final LatLng position;
+
+  /// Unique line refs serving this stop, numerically sorted.
+  final List<String> lines;
+
+  /// [lines] without special services (fairs, events), which rarely run.
+  List<String> get regularLines => lines.where((l) => (int.tryParse(l) ?? 999) < 93).toList();
+
+  factory BusStop.fromJson(Map<String, dynamic> j) => BusStop(
+        ref: '${j['stopRef']}',
+        name: '${j['stopName'] ?? ''}',
+        position: LatLng(_toDouble(j['latitude']), _toDouble(j['longitude'])),
+        lines: sortLineRefs(
+            ((j['lineRefs'] as List?) ?? const []).map((e) => '$e')),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'stopRef': ref,
+        'stopName': name,
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+        'lineRefs': lines,
+      };
+}
+
+class Arrival {
+  const Arrival({
+    required this.lineRef,
+    required this.lineName,
+    required this.expected,
+    required this.vehicleId,
+    required this.directionName,
+    this.distanceMeters,
+    this.delay,
+    this.vehiclePosition,
+  });
+
+  final String lineRef;
+  final String lineName;
+  final DateTime expected;
+  final String vehicleId;
+
+  /// Raw direction, e.g. "Cementerio (295) > Puente Ladrillo (309)".
+  final String directionName;
+  final int? distanceMeters;
+
+  /// Positive when the bus runs late, negative when early.
+  final Duration? delay;
+  final LatLng? vehiclePosition;
+
+  /// Final destination of the trip, without the stop number.
+  String get destination {
+    final last = directionName.split('>').last.trim();
+    final clean = last.replaceAll(RegExp(r'\s*\(\d+\)\s*$'), '');
+    return clean.isEmpty ? lineName : clean;
+  }
+
+  static Arrival? tryParse(Map<String, dynamic> j) {
+    final expected = DateTime.tryParse('${j['expectedArrival']}');
+    if (expected == null) return null;
+    final lat = double.tryParse('${j['latitude']}');
+    final lon = double.tryParse('${j['longitude']}');
+    return Arrival(
+      lineRef: '${j['lineCode']}',
+      lineName: '${j['lineName'] ?? ''}',
+      expected: expected.toLocal(),
+      vehicleId: '${j['vehicleId'] ?? ''}',
+      directionName: '${j['directionName'] ?? ''}',
+      distanceMeters: _parseDistance(j['distance']),
+      delay: _parseIsoDuration(j['delay']),
+      vehiclePosition:
+          (lat != null && lon != null && (lat != 0 || lon != 0)) ? LatLng(lat, lon) : null,
+    );
+  }
+
+  static int? _parseDistance(Object? v) {
+    final m = RegExp(r'([\d.,]+)\s*(km|m)', caseSensitive: false)
+        .firstMatch('${v ?? ''}');
+    if (m == null) return null;
+    final value = double.tryParse(m.group(1)!.replaceAll(',', '.'));
+    if (value == null) return null;
+    return (m.group(2)!.toLowerCase() == 'km' ? value * 1000 : value).round();
+  }
+
+  /// Parses ISO-8601 durations such as "PT3M", "-PT2M" or "PT1M30S".
+  static Duration? _parseIsoDuration(Object? v) {
+    final m = RegExp(r'^(-)?P(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)(?:\.\d+)?S)?)?$')
+        .firstMatch('${v ?? ''}'.trim());
+    if (m == null) return null;
+    final d = Duration(
+      hours: int.tryParse(m.group(2) ?? '') ?? 0,
+      minutes: int.tryParse(m.group(3) ?? '') ?? 0,
+      seconds: int.tryParse(m.group(4) ?? '') ?? 0,
+    );
+    return m.group(1) != null ? -d : d;
+  }
+}
+
+class Vehicle {
+  const Vehicle({required this.id, required this.lineRef, required this.position});
+
+  final String id;
+  final String lineRef;
+  final LatLng position;
+
+  static Vehicle? tryParse(Map<String, dynamic> j) {
+    final lat = double.tryParse('${j['latitude']}');
+    final lon = double.tryParse('${j['longitude']}');
+    if (lat == null || lon == null) return null;
+    return Vehicle(
+        id: '${j['vehicleId']}', lineRef: '${j['lineCode']}', position: LatLng(lat, lon));
+  }
+}
+
+class RouteStop {
+  const RouteStop({required this.ref, required this.name, required this.position});
+
+  final String ref;
+  final String name;
+  final LatLng position;
+}
+
+class LineRoute {
+  const LineRoute({required this.lineRef, required this.path, required this.stops});
+
+  final String lineRef;
+
+  /// Route geometry; empty when the operator publishes no shape for the line.
+  final List<LatLng> path;
+
+  /// Stops in travel order (or unordered when [path] is empty).
+  final List<RouteStop> stops;
+
+  factory LineRoute.fromJson(String lineRef, Map<String, dynamic> j) {
+    final coords = (j['geometry']?['coordinates'] as List?) ?? const [];
+    return LineRoute(
+      lineRef: lineRef,
+      path: [
+        for (final c in coords)
+          if (c is List && c.length >= 2) LatLng(_toDouble(c[1]), _toDouble(c[0])),
+      ],
+      stops: [
+        for (final s in (j['stops'] as List?) ?? const [])
+          RouteStop(
+            ref: '${s['stopRef']}',
+            name: '${s['stopName'] ?? ''}',
+            position: LatLng(_toDouble(s['latitude']), _toDouble(s['longitude'])),
+          ),
+      ],
+    );
+  }
+}

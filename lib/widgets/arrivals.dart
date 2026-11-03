@@ -1,0 +1,158 @@
+import 'package:flutter/material.dart';
+
+import '../format.dart';
+import '../models.dart';
+import 'line_badge.dart';
+
+/// Bold ETA text in the accent colour.
+class EtaText extends StatelessWidget {
+  const EtaText(this.arrival, {super.key, required this.now, this.style});
+
+  final Arrival arrival;
+  final DateTime now;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      formatEta(arrival.expected, now),
+      style: (style ?? theme.textTheme.titleMedium)?.copyWith(
+        fontWeight: FontWeight.bold,
+        color: theme.colorScheme.primary,
+      ),
+    );
+  }
+}
+
+/// "1.4 km away", or a highlighted "At the stop".
+class BusDistanceText extends StatelessWidget {
+  const BusDistanceText(this.arrival, {super.key, this.extra});
+
+  final Arrival arrival;
+  final String? extra;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final d = arrival.distanceMeters;
+    final atStop = d != null && d <= 30;
+    final text = [
+      if (atStop) 'At the stop' else if (d != null) '${formatDistance(d)} away',
+      ?extra,
+    ].join(' · ');
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: atStop ? theme.colorScheme.error : theme.colorScheme.onSurfaceVariant,
+        fontWeight: atStop ? FontWeight.w600 : null,
+      ),
+    );
+  }
+}
+
+/// One bus on its way to a stop.
+class ArrivalTile extends StatelessWidget {
+  const ArrivalTile({super.key, required this.arrival, required this.now, this.onTap});
+
+  final Arrival arrival;
+  final DateTime now;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final delay = formatDelay(arrival.delay);
+    return ListTile(
+      onTap: onTap,
+      leading: LineBadge(arrival.lineRef, size: 36),
+      title: Text(arrival.destination, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: BusDistanceText(arrival, extra: delay),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          EtaText(arrival, now: now),
+          if (arrival.expected.difference(now).inMinutes < 60)
+            Text(formatClock(arrival.expected), style: theme.textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+/// Arrivals at one stop grouped by line and destination.
+class LineArrivalsList extends StatelessWidget {
+  const LineArrivalsList({
+    super.key,
+    required this.arrivals,
+    required this.servedLines,
+    required this.now,
+  });
+
+  final List<Arrival> arrivals;
+
+  /// Regular lines that serve the stop; ones with no buses coming are listed.
+  final List<String> servedLines;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final groups = <String, List<Arrival>>{};
+    for (final a in arrivals) {
+      groups.putIfAbsent('${a.lineRef}|${a.destination}', () => []).add(a);
+    }
+    final withBuses = {for (final a in arrivals) a.lineRef};
+    final idle = servedLines.where((l) => !withBuses.contains(l)).toList();
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final group in groups.values)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                SizedBox(width: 44, child: Align(alignment: Alignment.centerLeft, child: LineBadge(group.first.lineRef))),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(group.first.destination,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
+                    BusDistanceText(group.first),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    EtaText(group.first, now: now),
+                    if (group.length > 1) Text('then ${formatEta(group[1].expected, now)}', style: muted),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        if (groups.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text('No buses on the way right now', style: muted),
+          ),
+        if (idle.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                Text(groups.isEmpty ? 'Lines: ' : 'No buses now: ', style: theme.textTheme.bodySmall),
+                Expanded(child: LineBadgeRow(idle, size: 18)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}

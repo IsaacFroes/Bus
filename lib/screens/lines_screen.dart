@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+
+import '../app_state.dart';
+import '../models.dart';
+import '../widgets/common.dart';
+import '../widgets/line_badge.dart';
+import 'line_page.dart';
+
+class LinesScreen extends StatelessWidget {
+  const LinesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Lines')),
+      body: CatalogGate(child: Builder(builder: (context) {
+        final lines = AppScope.of(context).lines;
+        List<BusLine> of(LineKind k) => lines.where((l) => l.kind == k).toList();
+        final special = of(LineKind.special);
+        return ReadableWidth(child: ListView(
+          padding: const EdgeInsets.only(bottom: 24),
+          children: [
+            const _Header('Day lines'),
+            for (final l in of(LineKind.day)) _LineTile(l),
+            const _Header('Night lines'),
+            for (final l in of(LineKind.night)) _LineTile(l),
+            if (special.isNotEmpty)
+              ExpansionTile(
+                title: const Text('Special services'),
+                subtitle: const Text('Events, fairs and seasonal routes'),
+                children: [for (final l in special) _LineTile(l)],
+              ),
+          ],
+        ));
+      })),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+      child: Text(text, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+    );
+  }
+}
+
+class _LineTile extends StatelessWidget {
+  const _LineTile(this.line);
+
+  final BusLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: LineBadge(line.ref, size: 40),
+      title: Text(line.name),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => LinePage(lineRef: line.ref)),
+      ),
+    );
+  }
+}
