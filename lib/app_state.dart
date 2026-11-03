@@ -1,11 +1,13 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'location.dart';
+import 'metro.dart';
 import 'models.dart';
 
 /// App-wide state: the line/stop catalog and the user's favorite stops.
@@ -27,6 +29,11 @@ class AppState extends ChangeNotifier {
 
   List<String> _favorites = [];
   final Map<String, Future<LineRoute>> _routes = {};
+
+  /// Metropolitan lines (scheduled only), bundled with the app.
+  List<MetroLine> metroLines = const [];
+  List<MetroStopPlace> metroStops = const [];
+  MetroLine? metroLine(String id) => metroLines.where((l) => l.id == id).firstOrNull;
 
   /// Last known device position (GPS only, never a point picked on a map).
   LatLng? userLocation;
@@ -52,6 +59,8 @@ class AppState extends ChangeNotifier {
   Future<void> loadLocal() async {
     _prefs = await SharedPreferences.getInstance();
     _favorites = _prefs!.getStringList(_kFavorites) ?? [];
+    metroLines = MetroLine.parseAll(await rootBundle.loadString('assets/metro.json'));
+    metroStops = MetroStopPlace.index(metroLines);
     final cached = _prefs!.getString(_kCatalog);
     if (cached != null) {
       try {

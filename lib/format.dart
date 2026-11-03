@@ -9,6 +9,22 @@ String formatClock(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
 
 String formatClockSeconds(DateTime t) => '${formatClock(t)}:${_two(t.second)}';
 
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// "today", "tomorrow" or a short weekday name for [t], relative to [now].
+String formatDay(DateTime t, DateTime now) {
+  final days = DateTime(t.year, t.month, t.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+  if (days == 0) return 'today';
+  if (days == 1) return 'tomorrow';
+  return _weekdays[t.weekday - 1];
+}
+
+/// "09:35", "tomorrow 07:00" or "Sun 00:00".
+String formatDayClock(DateTime t, DateTime now) {
+  final day = formatDay(t, now);
+  return day == 'today' ? formatClock(t) : '$day ${formatClock(t)}';
+}
+
 /// Time to arrival: "Arriving", "in 4 min", or "at 09:15" when far away.
 String formatEta(DateTime expected, DateTime now) {
   final seconds = expected.difference(now).inSeconds;

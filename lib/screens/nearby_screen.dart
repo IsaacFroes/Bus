@@ -4,10 +4,12 @@ import 'package:latlong2/latlong.dart';
 
 import '../app_state.dart';
 import '../format.dart';
+import '../metro.dart';
 import '../models.dart';
 import '../widgets/bus_map.dart';
 import '../widgets/common.dart';
 import '../widgets/line_badge.dart';
+import 'metro_line_page.dart';
 import 'stop_page.dart';
 import 'stop_search.dart';
 
@@ -89,6 +91,24 @@ class _NearbyScreenState extends State<NearbyScreen> {
     return all.take(within.clamp(_minResults, _maxResults)).toList();
   }
 
+  /// Metropolitan stops within the radius, closest first.
+  List<(MetroStopPlace, double)> _nearbyMetro(List<MetroStopPlace> places) {
+    final origin = _origin;
+    if (origin == null) return const [];
+    return [
+      for (final p in places)
+        if (_distance(origin, p.position) case final d when d <= _radius) (p, d),
+    ]..sort((a, b) => a.$2.compareTo(b.$2));
+  }
+
+  void _openMetro(MetroStopPlace place) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => MetroStopSheet(place: place),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -109,9 +129,10 @@ class _NearbyScreenState extends State<NearbyScreen> {
       body: CatalogGate(child: Builder(builder: (context) {
         final app = AppScope.of(context);
         final nearby = _nearby(app.stops);
+        final metro = _nearbyMetro(app.metroStops);
         return LayoutBuilder(builder: (context, constraints) {
-          final map = _buildMap(nearby);
-          final list = _buildList(nearby);
+          final map = _buildMap(nearby, metro);
+          final list = _buildList(nearby, metro);
           if (constraints.maxWidth >= 900) {
             return Row(children: [
               Expanded(child: map),
@@ -129,7 +150,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
     );
   }
 
-  Widget _buildMap(List<(BusStop, double)> nearby) {
+  Widget _buildMap(List<(BusStop, double)> nearby, List<(MetroStopPlace, double)> metro) {
     return BusMap(
       controller: _map,
       options: MapOptions(
@@ -157,13 +178,15 @@ class _NearbyScreenState extends State<NearbyScreen> {
         MarkerLayer(markers: [
           for (final (stop, _) in nearby)
             stopMarker(stop.position, onTap: () => openStop(context, stop.ref)),
+          for (final (place, _) in metro)
+            stopMarker(place.position, color: place.served.first.$1.color, onTap: () => _openMetro(place)),
           if (_origin != null) userMarker(_origin!, manual: _manual),
         ]),
       ],
     );
   }
 
-  Widget _buildList(List<(BusStop, double)> nearby) {
+  Widget _buildList(List<(BusStop, double)> nearby, List<(MetroStopPlace, double)> metro) {
     final theme = Theme.of(context);
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
@@ -198,6 +221,32 @@ class _NearbyScreenState extends State<NearbyScreen> {
               child: LineBadgeRow(stop.regularLines, size: 20),
             ),
             trailing: FavoriteButton(stopRef: stop.ref),
+          ),
+        if (metro.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+            child: Text('Metropolitan stops · timetable only',
+                style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+          ),
+        for (final (place, dist) in metro)
+          ListTile(
+            onTap: () => _openMetro(place),
+            leading: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(formatDistance(dist), style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold)),
+                Text(formatWalk(dist), style: theme.textTheme.labelSmall),
+              ],
+            ),
+            title: Text(place.name),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(spacing: 4, children: [
+                for (final line in {for (final (l, _, _) in place.served) l})
+                  LineBadge(line.ref, size: 20, color: line.color),
+              ]),
+            ),
+            trailing: const Icon(Icons.schedule),
           ),
       ],
     );

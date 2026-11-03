@@ -8,6 +8,9 @@ targeting Android and Windows, with iOS planned.
 - **Nearby**: closest stops to your position, or to any point you tap on the map.
 - **Lines**: every line, with its route on a map, its stops in order, and live buses.
 - **Map**: every bus in service right now, with an optional line filter.
+- **Metropolitan lines** (Avanza: Santa Marta 20 and 29, Villamayor 23/34, 26 and N34):
+  published timetables only, since no live data exists for them. Each line shows its route,
+  its stops, the next departures from the terminus, and the full timetable by day type.
 - **Search**: stops by street name or stop number.
 
 Screenshots are in [docs/renders](docs/renders).
@@ -28,6 +31,35 @@ the operator's site uses for its live map. They are undocumented and could chang
 
 The line and stop catalog is cached locally, so the app starts without a connection.
 Map tiles come from OpenStreetMap.
+
+### Metropolitan timetables
+
+Avanza only publishes timetables as images on
+[salamanca.avanzagrupo.com](https://salamanca.avanzagrupo.com/lineas-y-horarios/todas-las-lineas),
+and they list departures from each end of the line only. They are transcribed by hand into
+[tool/metro_source.json](tool/metro_source.json), together with each line's official stop list
+and footnote rules (school days only, August service, Thursday/Saturday nights).
+[tool/build_metro.py](tool/build_metro.py) then adds route shapes and stop coordinates from
+OpenStreetMap, matching stops by name, and writes `assets/metro.json`:
+
+```sh
+python tool/build_metro.py            # uses cached OSM downloads in tool/.cache
+python tool/build_metro.py --refresh  # downloads them again
+```
+
+It prints a report of every stop match. Stops it can't place confidently are left off the map.
+
+It also estimates when the bus reaches each stop: the distance along the route from the stop the
+timetable refers to, at an average 18 km/h (`AVG_SPEED_KMH`). Legs where the OSM route takes a
+much longer variant are replaced by the straight distance × 1.3, and unmapped stops are
+interpolated between their neighbours. The app labels these times as estimates (≈).
+`tool/ocr.ps1` (Windows OCR) and `tool/ocr_columns.py` help cross-check a transcription
+against the image, and `tool/crop.ps1` crops and upscales a part of one.
+
+Holidays and school days come from an approximate calendar in
+[lib/metro.dart](lib/metro.dart): national, Castilla y León and Salamanca city holidays,
+and the usual school year. Towns' own local holidays aren't included, so the line page lets
+you pick a different timetable.
 
 ## Development
 
@@ -51,6 +83,7 @@ lib/
   models.dart       lines, stops, arrivals, vehicles, routes
   app_state.dart    catalog cache, favorites, last known location
   location.dart     device location
+  metro.dart        metropolitan lines, timetable rules, holiday/school calendar
   screens/          favorites, nearby, lines, line detail, stop detail, live map, search
   widgets/          map helpers, line badges, arrival rows, auto-refresh
 ```

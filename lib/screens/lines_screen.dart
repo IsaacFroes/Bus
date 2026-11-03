@@ -5,6 +5,7 @@ import '../models.dart';
 import '../widgets/common.dart';
 import '../widgets/line_badge.dart';
 import 'line_page.dart';
+import 'metro_line_page.dart';
 
 class LinesScreen extends StatelessWidget {
   const LinesScreen({super.key});
@@ -24,6 +25,7 @@ class LinesScreen extends StatelessWidget {
             for (final l in of(LineKind.day)) _LineTile(l),
             const _Header('Night lines'),
             for (final l in of(LineKind.night)) _LineTile(l),
+            const MetroLinesSection(),
             if (special.isNotEmpty)
               ExpansionTile(
                 title: const Text('Special services'),

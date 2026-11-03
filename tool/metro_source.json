@@ -1,0 +1,428 @@
+{
+  "_doc": [
+    "Hand-transcribed metropolitan timetables (Avanza 'termómetro' images) for tool/build_metro.py.",
+    "Departures are space-separated HH:MM, listed per service day; times after midnight (e.g. 00:30, 24:05) belong to the night after that day.",
+    "A suffix after the time is a marker key from the line's 'markers'. Marker rules: 'only': 'school' runs on school days only;",
+    "'days': [ISO weekdays] runs only on those service days; 'august': true means in August only these departures run.",
+    "Day columns: weekday | weekday_school + weekday_noschool, saturday, sunday (Sundays and public holidays).",
+    "Stops: official names in travel order; an object form can pin 'osm' (node id) or 'at' ([lat, lon]) or add a 'note'.",
+    "'timedAt' names the stop the departure times refer to, when it isn't the first one; arrival estimates count from it."
+  ],
+  "lines": [
+    {
+      "id": "m20",
+      "ref": "20",
+      "name": "Valdelagua - Santa Marta - Salamanca",
+      "color": "#689F38",
+      "operator": "Avanza",
+      "source": "https://salamanca.avanzagrupo.com/lineas/santa-marta-salamanca",
+      "published": "2026-03-18",
+      "markers": {
+        "n": {
+          "text": "Night service: Thursday and Saturday nights only",
+          "days": [
+            4,
+            6
+          ]
+        }
+      },
+      "notes": [],
+      "directions": [
+        {
+          "from": "Santa Marta (Av. Prado Valdelagua)",
+          "to": "Salamanca (Gran Vía)",
+          "osm": 15556809,
+          "markers": {
+            "r": {
+              "text": "Leaves 10 min earlier from Residencia San Camilo"
+            },
+            "*": {
+              "text": "Leaves from Virgen del Carmen"
+            }
+          },
+          "notes": [
+            "--:10 and --:15 services leave 5 min earlier from Atyka.",
+            "--:00 services leave 10 min earlier via Hotel Regio.",
+            "From E.Leclerc: weekdays at --:40 or --:45 from 9:45 to 20:45; Saturdays at --:30 from 8:30 to 18:30 and at --:45 from 19:45 to 21:45."
+          ],
+          "stops": [
+            "Av. Prado Valdelagua (Piscinas)",
+            "Calle las Liebres",
+            "Av. Prado Pocito (Mesón las Villas)",
+            "Pº Valdelagua (Urb. La Yedra)",
+            "Venta de Vargas",
+            "Telepizza",
+            "Ctra. Madrid (Farmacia)",
+            "Ctra. Madrid 38 (Trashoguero)",
+            "Siglo XXV",
+            "Urb. Fontana",
+            "Centro Comercial El Tormes",
+            {
+              "name": "KM 0",
+              "osm": 568214085
+            },
+            "San José",
+            "Reyes de España",
+            "Gran Vía"
+          ],
+          "departures": {
+            "weekday_school": "07:00 07:10 07:20 07:30 07:40 07:50 08:00r 08:10 08:20 08:30 08:40 08:50 09:00 09:15 09:30 09:45 10:00r 10:15 10:30 10:45 11:00 11:15 11:30 11:45 12:00r 12:15 12:30 12:45 13:00 13:15 13:30 13:40 13:50 14:00r 14:10 14:20 14:30 14:40 14:50 15:00 15:10 15:30 15:45 16:00r 16:15 16:30 16:45 17:00r 17:15 17:30 17:45 18:00 18:15 18:30 18:45 19:00r 19:15 19:30 19:45 20:00 20:15 20:30 20:45 21:00r 21:30 22:00r 22:30 23:00 23:30 00:30n 01:30n 02:30n",
+            "weekday_noschool": "07:00 07:15 07:30 07:45 08:00r 08:15 08:30 08:45 09:00 09:15 09:30 09:45 10:00r 10:15 10:30 10:45 11:00 11:15 11:30 11:45 12:00r 12:15 12:30 12:45 13:00 13:15 13:30 13:45 14:00r 14:15 14:30 14:45 15:00 15:15 15:30 15:45 16:00r 16:15 16:30 16:45 17:00r 17:15 17:30 17:45 18:00 18:15 18:30 18:45 19:00r 19:15 19:30 19:45 20:00 20:15 20:30 20:45 21:00r 21:30 22:00r 22:30 23:00 23:30 00:30n 01:30n 02:30n",
+            "saturday": "07:30 08:00r 08:30 09:00 09:30 10:00r 10:30 11:00 11:30 12:00r 12:30 13:00 13:30 14:00r 14:30 15:00 15:30 16:00r 16:30 17:00r 17:15 17:30 18:00 18:15 18:30 19:00r 19:15 19:30 19:45* 20:00 20:15 20:30 20:45* 21:00r 21:15 21:30 21:45* 22:00r 22:15 22:30 22:45* 23:00 23:30 00:30n 01:30n 02:30n",
+            "sunday": "08:30 09:00 09:30 10:00r 10:30 11:00 11:30 12:00r 12:30 13:00 13:30 14:00r 14:30 15:00 15:30 16:00r 16:30 17:00r 17:30 18:00 18:30 19:00r 19:30 20:00 20:30 21:00r 21:30 22:00r 22:30 23:00 23:30"
+          }
+        },
+        {
+          "from": "Salamanca (Gran Vía)",
+          "to": "Santa Marta (Valdelagua)",
+          "osm": 15556810,
+          "markers": {
+            "r": {
+              "text": "Goes on to Residencia San Camilo"
+            },
+            "*": {
+              "text": "Only as far as Virgen del Carmen"
+            }
+          },
+          "notes": [
+            "--:40 and --:45 services go via Atyka.",
+            "--:30 services go to Hotel Regio.",
+            "To E.Leclerc: weekdays at --:15 or --:10 from 8:10/8:15 to 21:15; Saturdays at --:00 from 9:00 to 18:00 and at --:15 from 19:15 to 21:15."
+          ],
+          "stops": [
+            "Gran Vía",
+            "Av. Reyes de España 32",
+            "Ctra. Madrid (Muro de San José)",
+            "Ctra. Madrid (Rotonda de las Llaves)",
+            "Centro Comercial El Tormes",
+            "Ctra. Madrid (Gadis)",
+            "Caja Duero",
+            "Ctra. Madrid 38 (Trashoguero)",
+            "Ctra. Madrid (Farmacia)",
+            "Urb. Versalles",
+            "El Carmen",
+            {
+              "name": "Hotel Regio",
+              "note": "Only --:30 services"
+            },
+            {
+              "name": "Almendares",
+              "note": "Only --:30 services"
+            },
+            {
+              "name": "Camilas",
+              "note": "Only --:30 services"
+            },
+            "Pº Valdelagua (Urb. La Yedra)",
+            "Av. Prado Pocito (Mesón las Villas)",
+            "Av. Prado Pocito Rotonda",
+            "Av. Prado Pocito (Pinar)",
+            {
+              "name": "Atyka",
+              "note": "Only weekday services to Atyka"
+            },
+            "Av. Prado Pocito (Capilla Santiago Apóstol)",
+            "Av. Marosan con C/ Urraca",
+            {
+              "name": "Rotonda carretera de Alba (Navahonda)",
+              "note": "Night service on Thursdays and on request only"
+            },
+            "Av. Prado Valdelagua 33-25",
+            "Av. Prado Valdelagua (Piscinas)"
+          ],
+          "departures": {
+            "weekday_school": "07:10 07:20 07:30r 07:40 07:50 08:00 08:10 08:20 08:30 08:40 08:50 09:00 09:10 09:20 09:30r 09:45 10:00 10:15 10:30 10:45 11:00 11:15 11:30r 11:45 12:00 12:15 12:30 12:45 13:00 13:15 13:30r 13:40 14:00 14:10 14:20 14:30 14:40 14:50 15:00 15:10 15:20 15:30r 15:45 16:00 16:15 16:30r 16:45 17:00 17:15 17:30 17:45 18:00 18:15 18:30r 18:45 19:00 19:15 19:30 19:45 20:00 20:15 20:30r 20:45 21:00 21:15 21:30r 22:00 22:30 23:00 00:00 01:00n 02:00n 03:00n",
+            "weekday_noschool": "07:15 07:30r 07:45 08:00 08:15 08:30 08:45 09:00 09:15 09:30r 09:45 10:00 10:15 10:30 10:45 11:00 11:15 11:30r 11:45 12:00 12:15 12:30 12:45 13:00 13:15 13:30r 13:45 14:00 14:15 14:30 14:45 15:00 15:15 15:30r 15:45 16:00 16:15 16:30r 16:45 17:00 17:15 17:30 17:45 18:00 18:15 18:30r 18:45 19:00 19:15 19:30 19:45 20:00 20:15 20:30r 20:45 21:00 21:15 21:30r 22:00 22:30 23:00 00:00 01:00n 02:00n 03:00n",
+            "saturday": "07:30r 08:00 08:30 09:00 09:30r 10:00 10:30 11:00 11:30r 12:00 12:30 13:00 13:30r 14:00 14:30 15:00 15:30r 16:00 16:30r 17:00 17:30 17:45 18:00 18:30r 18:45 19:00 19:15* 19:30 19:45 20:00 20:15* 20:30r 20:45 21:00 21:15* 21:30r 21:45 22:00 22:15* 22:30 23:00 00:00 01:00n 02:00n 03:00n",
+            "sunday": "09:00 09:30r 10:00 10:30 11:00 11:30r 12:00 12:30 13:00 13:30r 14:00 14:30 15:00 15:30r 16:00 16:30r 17:00 17:30 18:00 18:30r 19:00 19:30 20:00 20:30r 21:00 21:30r 22:00 22:30 23:00 00:00"
+          }
+        }
+      ]
+    },
+    {
+      "id": "m23",
+      "ref": "23/34",
+      "name": "Villamayor - Salamanca",
+      "color": "#BF5B2C",
+      "operator": "Avanza",
+      "source": "https://salamanca.avanzagrupo.com/lineas/villamayor-salamanca",
+      "published": "2022-08-16",
+      "markers": {},
+      "notes": [
+        "Line 23 continues to Aldeaseca and Castellanos.",
+        "The timetable does not say which departures are line 23 and which are line 34."
+      ],
+      "directions": [
+        {
+          "from": "Villamayor (C/ San Miguel)",
+          "to": "Salamanca (Gran Vía)",
+          "osm": 3950935,
+          "stops": [
+            "Mesón (Pedro Mari)",
+            {
+              "name": "Camping",
+              "note": "Only line 23, to Aldeaseca"
+            },
+            "Las Canteras",
+            "Anantapur",
+            "C/ San Miguel",
+            "C/ San Miguel (Colegio)",
+            "Ctra. Ledesma (Iglesia Vieja)",
+            "Salesianos",
+            "Av. Villamayor 73",
+            "Av. Villamayor 31",
+            "Av. Mirat",
+            "Gran Vía"
+          ],
+          "departures": {
+            "weekday": "07:00 07:35 08:00 08:35 09:00 09:35 10:00 10:35 11:00 11:35 12:00 12:35 13:00 13:35 14:00 14:35 15:00 15:40 16:00 16:35 17:00 17:35 18:00 18:35 19:00 19:35 20:00 20:35 21:00 21:40 22:00 22:35 23:00",
+            "saturday": "07:05 08:05 09:05 10:05 11:05 12:05 13:05 14:05 15:05 16:05 17:05 18:15 19:05 20:05 21:05 22:05 23:15 24:05",
+            "sunday": "10:30 12:30 14:30 16:30 18:45 20:30 23:15"
+          },
+          "timedAt": "C/ San Miguel"
+        },
+        {
+          "from": "Salamanca (Gran Vía)",
+          "to": "Villamayor",
+          "osm": 3950934,
+          "stops": [
+            "Gran Vía",
+            "Av. Mirat",
+            "Av. Villamayor 28",
+            "Av. Villamayor 68",
+            "Salesianos",
+            "Ctra. Ledesma (Iglesia Vieja)",
+            "C/ San Miguel (Colegio)",
+            "C/ San Miguel",
+            "Anantapur",
+            "Las Canteras",
+            {
+              "name": "Camping",
+              "note": "Only line 23, to Aldeaseca"
+            },
+            "Mesón (Pedro Mari)"
+          ],
+          "departures": {
+            "weekday": "07:00 07:30 08:00 08:30 09:00 09:30 10:00 10:30 11:00 11:30 12:00 12:30 13:00 13:30 14:00 14:30 15:00 15:30 16:00 16:30 17:00 17:30 18:00 18:30 19:00 19:30 20:00 20:30 21:00 21:30 22:00 22:30 23:30",
+            "saturday": "07:30 08:30 09:30 10:30 11:30 12:30 13:30 14:30 15:30 16:30 17:30 18:30 19:30 20:30 21:30 22:30 23:30",
+            "sunday": "10:00 12:00 14:00 16:00 18:00 20:00 22:30"
+          }
+        }
+      ]
+    },
+    {
+      "id": "m26",
+      "ref": "26",
+      "name": "Los Almendros - Villamayor - Salamanca",
+      "color": "#8D4A2B",
+      "operator": "Avanza",
+      "source": "https://salamanca.avanzagrupo.com/lineas/villamayor-salamanca",
+      "published": "2022-10-07",
+      "markers": {},
+      "notes": [],
+      "directions": [
+        {
+          "from": "Los Almendros (Fátima - Almendros)",
+          "to": "Salamanca (Av. Italia)",
+          "osm": 3950932,
+          "stops": [
+            "Fátima - Almendros",
+            "C/ Fátima - C/ Castillo",
+            "C/ Juncal",
+            "Consultorio médico",
+            "Cruce con Urb. Las Herradas",
+            "Rotonda Puente Gudino",
+            "Av. Río Villamayor",
+            "Hotel Doña Brígida",
+            "Av. Río Tormes - Urb. Vega de Salamanca",
+            "Urb. Arco",
+            "Av. Maristas - Pº Tomás y Valiente",
+            "Av. Italia"
+          ],
+          "departures": {
+            "weekday": "07:10 07:40 08:10 08:40 09:10 09:40 10:10 11:10 12:10 13:10 13:40 14:10 14:40 15:10 15:40 16:10 16:40 17:10 18:10 19:10 20:10 20:40 21:10 21:40 22:10 22:40",
+            "saturday": "08:30 10:30 11:30 12:30 13:30 15:30 16:30 17:30 18:30 19:30 20:30 21:30 22:30 23:30",
+            "sunday": "11:30 13:30 15:30 17:30 19:30 21:30"
+          }
+        },
+        {
+          "from": "Salamanca (Av. Italia)",
+          "to": "Los Almendros",
+          "osm": 3950933,
+          "stops": [
+            "Av. Italia",
+            "Peña de Francia (Escuela de Idiomas)",
+            "Urb. Arco",
+            "Av. Río Tormes - Urb. Vega de Salamanca",
+            "Hotel Doña Brígida",
+            "Av. Río Villamayor",
+            "Rotonda Puente Gudino",
+            "Cruce con Urb. Las Herradas",
+            "Iglesia Villamayor",
+            "Pajarón - Paramos",
+            "C/ Maíz con C/ las Palmeras",
+            "C/ Maíz nº 16",
+            "Fátima - Almendros"
+          ],
+          "departures": {
+            "weekday": "07:40 08:10 08:40 09:10 09:40 10:40 11:40 12:40 13:10 13:40 14:10 14:40 15:10 15:40 16:10 16:40 17:40 18:40 19:40 20:10 20:40 21:10 21:40 22:10 22:40 23:10",
+            "saturday": "08:00 10:00 11:00 12:00 13:00 15:00 16:00 17:00 18:00 19:00 20:00 21:00 22:00 23:00",
+            "sunday": "11:10 13:10 15:10 17:10 19:10 21:10"
+          }
+        }
+      ]
+    },
+    {
+      "id": "m29",
+      "ref": "29",
+      "name": "Santa Marta - Hospitales - Universidad - Salamanca",
+      "color": "#33691E",
+      "operator": "Avanza",
+      "source": "https://salamanca.avanzagrupo.com/lineas/santa-marta-salamanca",
+      "published": "2026-03-18",
+      "markers": {
+        "*": {
+          "text": "School days only",
+          "only": "school"
+        },
+        "r": {
+          "text": "Also runs in August",
+          "august": true
+        }
+      },
+      "notes": [
+        "Weekdays only: no service on Saturdays, Sundays or public holidays."
+      ],
+      "directions": [
+        {
+          "from": "Santa Marta (Av. Prado Valdelagua)",
+          "to": "Salamanca (Bus station)",
+          "osm": 15556807,
+          "stops": [
+            "Av. Prado Valdelagua (Piscinas)",
+            "Calle las Liebres",
+            "Av. Prado Pocito (Mesón las Villas)",
+            "Pº Valdelagua (Urb. La Yedra)",
+            "Venta de Vargas",
+            "Telepizza",
+            "Ctra. Madrid (Farmacia)",
+            "Ctra. Madrid 38 (Trasogero)",
+            "Siglo XXV",
+            "Urb. Fontana",
+            "Centro Comercial el Tormes",
+            {
+              "name": "KM 0",
+              "osm": 568214085
+            },
+            "Casa Lis",
+            "La Vaguada",
+            "Paseo San Vicente 101",
+            "Av. Filiberto Villalobos nº 2",
+            "Estación de Autobuses (dársenas 14 y 15)"
+          ],
+          "departures": {
+            "weekday": "07:05r 07:50* 08:10r 09:00* 09:20r 10:10* 10:30 11:40 12:50 13:35* 14:10 14:45r* 15:20 15:55* 16:35 17:45 18:55 20:00 21:10 22:10r"
+          }
+        },
+        {
+          "from": "Salamanca (Bus station)",
+          "to": "Santa Marta (Valdelagua)",
+          "osm": 15556808,
+          "stops": [
+            "Estación de Autobuses (dársenas 14 y 15)",
+            "Av. Maristas SN",
+            "Paseo San Vicente nº 106",
+            "C/ San Gregorio SN",
+            "Av. Reyes de España 32",
+            "Ctra. Madrid (Muro de San José)",
+            "Ctra. Madrid (Rotonda de las Llaves)",
+            "Centro Comercial el Tormes",
+            "Ctra. Madrid (Gadis)",
+            "Caja Duero",
+            "Ctra. Madrid 38 (Trasogero)",
+            "Ctra. Madrid (Farmacia)",
+            "Urb. Versalles",
+            "El Carmen",
+            "Pº Valdelagua (Urb. La Yedra)",
+            "Av. Prado Pocito (Mesón las Villas)",
+            "Av. Prado Pocito Rotonda",
+            "Av. Prado Pocito (Pinar)",
+            "Atyka",
+            "Av. Prado Pocito (Capilla Santiago Apóstol)",
+            "Av. Marosan con C/ Urraca",
+            "Av. Prado Valdelagua 33-25",
+            "Av. Prado Valdelagua (Piscinas)"
+          ],
+          "departures": {
+            "weekday": "07:40r 08:25* 08:45r 09:35* 09:55 11:05 12:15 13:00* 13:30 14:10r* 14:45 15:20r* 16:00 16:30* 17:10 18:20 19:25 20:35 21:45r 22:45r"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mN34",
+      "ref": "N34",
+      "name": "Nocturno Villamayor - Los Almendros",
+      "color": "#8E6BB0",
+      "operator": "Avanza",
+      "source": "https://salamanca.avanzagrupo.com/lineas/villamayor-salamanca",
+      "published": "2022-10-07",
+      "markers": {},
+      "notes": [
+        "Night service on Saturdays only."
+      ],
+      "directions": [
+        {
+          "from": "Salamanca (Gran Vía)",
+          "to": "Los Almendros",
+          "stops": [
+            "Gran Vía",
+            {
+              "name": "Avd. Mirat (Biblioteca Gabriel y Galán)",
+              "osm": 504266635
+            },
+            "Torres Villarroel (Cines Van Dyck)",
+            "Mesón Pedro Mari",
+            "Camping Ruta de la Plata",
+            "Canteras",
+            "Anantapur",
+            "C/ San Miguel (Colegios)",
+            "C/ San Miguel",
+            "Pajarón Paramos",
+            "C/ Maíz con C/ Palmeras",
+            "C/ Maíz nº 16",
+            "Fátima - Almendros"
+          ],
+          "departures": {
+            "saturday": "00:00 01:00 02:00 03:00"
+          }
+        },
+        {
+          "from": "Los Almendros (Fátima - Almendros)",
+          "to": "Salamanca (Gran Vía)",
+          "stops": [
+            "Fátima - Almendros",
+            "C/ Fátima con Castillo",
+            "C/ Juncal",
+            "Consultorio médico (Villamayor)",
+            "Cruce con las Herradas",
+            "Rotonda Puente Gudino",
+            "Av. Río Villamayor",
+            "Hotel Doña Brígida",
+            "Av. Río Tormes / Urb. Vega Salamanca",
+            "El Arco",
+            "Av. Maristas",
+            {
+              "name": "Gabriel y Galán",
+              "osm": 504266635
+            },
+            "Gran Vía"
+          ],
+          "departures": {
+            "saturday": "00:30 01:30 02:30"
+          }
+        }
+      ]
+    }
+  ]
+}

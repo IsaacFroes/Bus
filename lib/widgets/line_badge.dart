@@ -26,23 +26,29 @@ class LineColors {
 
   static Color of(String lineRef) => _palette[lineRef] ?? const Color(0xFF757575);
 
-  static Color onColor(String lineRef) =>
-      of(lineRef).computeLuminance() > 0.45 ? Colors.black87 : Colors.white;
+  static Color onColor(String lineRef) => textOn(of(lineRef));
+
+  static Color textOn(Color background) =>
+      background.computeLuminance() > 0.45 ? Colors.black87 : Colors.white;
 }
 
 class LineBadge extends StatelessWidget {
-  const LineBadge(this.lineRef, {super.key, this.size = 32});
+  const LineBadge(this.lineRef, {super.key, this.size = 32, this.color});
 
   final String lineRef;
   final double size;
 
+  /// Overrides the city palette, e.g. for metropolitan lines.
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
+    final background = color ?? LineColors.of(lineRef);
     return Container(
       constraints: BoxConstraints(minWidth: size, minHeight: size * 0.75),
       padding: EdgeInsets.symmetric(horizontal: size * 0.18),
       decoration: BoxDecoration(
-        color: LineColors.of(lineRef),
+        color: background,
         borderRadius: BorderRadius.circular(size * 0.22),
       ),
       // Size factors keep the badge tight instead of filling a Wrap's width.
@@ -51,8 +57,9 @@ class LineBadge extends StatelessWidget {
         heightFactor: 1,
         child: Text(
           lineRef,
+          softWrap: false,
           style: TextStyle(
-            color: LineColors.onColor(lineRef),
+            color: LineColors.textOn(background),
             fontWeight: FontWeight.w800,
             fontSize: size * 0.44,
             height: 1.1,

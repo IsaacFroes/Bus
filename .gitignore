@@ -50,3 +50,6 @@ Reference_images_for_another_app
 
 # Screenshots of another app, kept locally for design reference only
 /Reference_images_for_another_app/
+
+# OpenStreetMap / API downloads cached by tool/build_metro.py
+/tool/.cache/
