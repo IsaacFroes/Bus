@@ -85,10 +85,12 @@ class _NorthButton extends StatelessWidget {
     final camera = MapCamera.of(context);
     final scheme = Theme.of(context).colorScheme;
     final locked = app.northLocked;
+    // Above the home indicator when the map reaches the screen's bottom.
+    final safe = MediaQuery.paddingOf(context);
     return Align(
       alignment: Alignment.bottomLeft,
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: EdgeInsets.fromLTRB(10 + safe.left, 10, 10, 10 + safe.bottom),
         child: Tooltip(
           message: locked ? 'North locked · tap to allow rotating' : 'Turn north up and lock',
           child: Material(

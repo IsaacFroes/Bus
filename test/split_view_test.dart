@@ -32,4 +32,17 @@ void main() {
     // Let the double-tap (reset) detector's timer expire.
     await tester.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('the list stays clear of the home indicator', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.reset);
+
+    const listKey = Key('list');
+    await tester.pumpWidget(const MaterialApp(
+      home: MapListSplit(id: 'safe', map: SizedBox.expand(), list: SizedBox.expand(key: listKey)),
+    ));
+    expect(tester.getBottomLeft(find.byKey(listKey)).dy, 800 - 34);
+  });
 }

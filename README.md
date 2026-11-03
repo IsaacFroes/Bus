@@ -16,6 +16,7 @@ targeting Android and Windows, with iOS planned.
 - **Stop page**: pick a line to see its route and all its buses; tap an arrival to see that bus.
 - Maps stay north-up by default; the compass button toggles rotation.
 - Buses move smoothly on every map between live updates (see below).
+- Pull a list down to refresh it (live data refreshes on its own too).
 
 Screenshots are in [docs/renders](docs/renders).
 

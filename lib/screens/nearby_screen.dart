@@ -92,6 +92,9 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
     _moveMap();
   }
 
+  /// Fresh buses, and a fresh position unless the user picked a spot.
+  Future<void> _pullToRefresh() => Future.wait([refresh(), if (!_manual) _locate()]);
+
   void _pick(LatLng point) {
     setState(() {
       _origin = point;
@@ -162,7 +165,7 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
         return MapListSplit(
           id: 'nearby',
           map: _buildMap(nearby, metro),
-          list: _buildList(nearby, metro),
+          list: RefreshIndicator(onRefresh: _pullToRefresh, child: _buildList(nearby, metro)),
         );
       })),
     );
@@ -216,6 +219,7 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
   Widget _buildList(List<(BusStop, double)> nearby, List<(MetroStopPlace, double)> metro) {
     final theme = Theme.of(context);
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 24),
       children: [
         if (_notice != null)

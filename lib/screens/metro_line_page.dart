@@ -99,7 +99,8 @@ class _MetroLinePageState extends State<MetroLinePage> {
         mapFraction: 0.32,
         listWidth: 440,
         map: _buildMap(),
-        list: _buildPanel(),
+        // Nothing to download: pulling recalculates the next departures.
+        list: RefreshIndicator(onRefresh: () async => setState(() {}), child: _buildPanel()),
       ),
     );
   }
@@ -160,6 +161,7 @@ class _MetroLinePageState extends State<MetroLinePage> {
 
     return ListView(
       controller: _scroll,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         if (line.directions.length > 1)

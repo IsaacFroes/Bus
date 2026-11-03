@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../api.dart';
 import '../app_state.dart';
 import '../format.dart';
 import '../models.dart';
@@ -35,9 +36,12 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
   String? _lineFilter;
   final _map = MapController();
 
-  /// With a line selected: its route and every bus of it.
+  /// With a line selected, its route.
   LineRoute? _lineRoute;
-  List<Vehicle> _lineVehicles = const [];
+
+  /// Every bus in service: unlike arrivals, the positions feed reports
+  /// speeds, so the map can move buses from the first update.
+  List<Vehicle> _vehicles = const [];
 
   @override
   Duration get refreshInterval => const Duration(seconds: 15);
@@ -48,8 +52,7 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     setState(() => _loading = true);
     try {
       final api = AppScope.of(context, listen: false).api;
-      final line = _lineFilter;
-      if (line != null) _refreshLineVehicles(line);
+      _refreshVehicles(api);
       final list = await api.fetchArrivals(widget.stopRef);
       if (!mounted) return;
       setState(() {
@@ -101,12 +104,12 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     );
   }
 
-  Future<void> _refreshLineVehicles(String line) async {
+  Future<void> _refreshVehicles(BusApi api) async {
     try {
-      final v = await AppScope.of(context, listen: false).api.fetchVehicles(line: line);
-      if (mounted && _lineFilter == line) setState(() => _lineVehicles = v);
+      final v = await api.fetchVehicles();
+      if (mounted) setState(() => _vehicles = v);
     } catch (_) {
-      // Keep the last positions.
+      // Keep the last positions; arrivals still carry where each bus is.
     }
   }
 
@@ -115,7 +118,6 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     setState(() {
       _lineFilter = line;
       _lineRoute = null;
-      _lineVehicles = const [];
     });
     final stop = AppScope.of(context, listen: false).stop(widget.stopRef);
     if (line == null) {
@@ -124,7 +126,6 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     }
     final next = _visibleArrivals.where((a) => a.vehiclePosition != null).firstOrNull;
     if (stop != null) _frame(stop.position, next?.vehiclePosition);
-    _refreshLineVehicles(line);
     try {
       final route = await AppScope.of(context, listen: false).route(line);
       if (mounted && _lineFilter == line) setState(() => _lineRoute = route);
@@ -147,14 +148,16 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
   Widget _buildMap(BusStop stop) {
     final seen = <String>{};
     final line = _lineFilter;
+    final live = {for (final v in _vehicles) v.id: v};
     final buses = [
       // With a line selected, all its buses; otherwise the ones on their way here.
       if (line != null)
-        for (final v in _lineVehicles)
-          if (seen.add(v.id)) v,
+        for (final v in _vehicles)
+          if (v.lineRef == line && seen.add(v.id)) v,
       for (final a in _visibleArrivals)
         if (a.vehiclePosition != null && seen.add(a.vehicleId))
-          Vehicle(id: a.vehicleId, lineRef: a.lineRef, position: a.vehiclePosition!, bearing: a.bearing),
+          live[a.vehicleId] ??
+              Vehicle(id: a.vehicleId, lineRef: a.lineRef, position: a.vehiclePosition!, bearing: a.bearing),
     ];
     final route = _lineRoute;
     return BusMap(
@@ -194,12 +197,13 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     } else if (_arrivals == null) {
       body = const Center(child: CircularProgressIndicator());
     } else if (arrivals.isEmpty) {
-      body = ListView(children: const [
+      body = ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [
         SizedBox(height: 48),
         MessageView(icon: Icons.schedule, title: 'No buses expected right now'),
       ]);
     } else {
       body = ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
         itemCount: arrivals.length,
         separatorBuilder: (_, _) => const Divider(height: 1, indent: 72),
         itemBuilder: (_, i) => ArrivalTile(

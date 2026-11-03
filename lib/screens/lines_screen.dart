@@ -18,22 +18,26 @@ class LinesScreen extends StatelessWidget {
         final lines = AppScope.of(context).lines;
         List<BusLine> of(LineKind k) => lines.where((l) => l.kind == k).toList();
         final special = of(LineKind.special);
-        return ReadableWidth(child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            const _Header('Day lines'),
-            for (final l in of(LineKind.day)) _LineTile(l),
-            const _Header('Night lines'),
-            for (final l in of(LineKind.night)) _LineTile(l),
-            const MetroLinesSection(),
-            if (special.isNotEmpty)
-              ExpansionTile(
-                title: const Text('Special services'),
-                subtitle: const Text('Events, fairs and seasonal routes'),
-                children: [for (final l in special) _LineTile(l)],
-              ),
-          ],
-        ));
+        return RefreshIndicator(
+          onRefresh: AppScope.of(context, listen: false).refreshCatalog,
+          child: ReadableWidth(child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              const _Header('Day lines'),
+              for (final l in of(LineKind.day)) _LineTile(l),
+              const _Header('Night lines'),
+              for (final l in of(LineKind.night)) _LineTile(l),
+              const MetroLinesSection(),
+              if (special.isNotEmpty)
+                ExpansionTile(
+                  title: const Text('Special services'),
+                  subtitle: const Text('Events, fairs and seasonal routes'),
+                  children: [for (final l in special) _LineTile(l)],
+                ),
+            ],
+          )),
+        );
       })),
     );
   }

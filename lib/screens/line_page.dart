@@ -80,7 +80,7 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
             mapFraction: 0.45,
             listWidth: 400,
             map: _buildMap(route, _visibleStops(route)),
-            list: _buildStopList(route),
+            list: RefreshIndicator(onRefresh: refresh, child: _buildStopList(route)),
           );
         },
       ),
@@ -185,6 +185,7 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
     }
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 24),
       children: [
         if (dirs.length == 2)

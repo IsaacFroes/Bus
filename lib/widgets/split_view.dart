@@ -67,14 +67,20 @@ class _MapListSplitState extends State<MapListSplit> {
             onDrag: (moved) => setState(() => _widths[widget.id] = (_dragStart - moved).clamp(_minListWidth, max)),
             onReset: _reset,
           ),
-          SizedBox(width: width, child: widget.list),
+          // Clear of the home indicator and rounded corners (iPhone, iPad).
+          SizedBox(width: width, child: SafeArea(top: false, left: false, child: widget.list)),
         ]);
       }
       final height = constraints.maxHeight;
       final maxMap = (height - _minList).clamp(_minMap, double.infinity);
       final mapHeight = (_fraction * height).clamp(_minMap, maxMap);
       return Column(children: [
-        SizedBox(height: mapHeight, child: widget.map),
+        // The map isn't at the bottom of the screen, so the home indicator
+        // doesn't cover it.
+        SizedBox(
+          height: mapHeight,
+          child: MediaQuery.removePadding(context: context, removeBottom: true, child: widget.map),
+        ),
         _Handle(
           axis: Axis.horizontal,
           onStart: () => _dragStart = mapHeight,
@@ -82,7 +88,7 @@ class _MapListSplitState extends State<MapListSplit> {
               setState(() => _fractions[widget.id] = (_dragStart + moved).clamp(_minMap, maxMap) / height),
           onReset: _reset,
         ),
-        Expanded(child: widget.list),
+        Expanded(child: SafeArea(top: false, child: widget.list)),
       ]);
     });
   }
