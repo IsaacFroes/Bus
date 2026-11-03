@@ -102,6 +102,27 @@ flutter test
 
 On Windows, Developer Mode must be on (Flutter plugins need symlinks).
 
+### iPhone and iPad
+
+iOS apps can only be built on a Mac, so [.github/workflows/ios.yml](.github/workflows/ios.yml)
+builds one on GitHub Actions. It runs on every push to `main` that changes the app; it can also
+be started by hand from the Actions tab ("Run workflow"). It takes about 10 minutes. The result is
+an unsigned `BusesDeSalamanca.ipa`, downloaded from the run's **Artifacts** section (as a zip).
+
+To install it from Windows with a free Apple ID:
+
+1. Install [Sideloadly](https://sideloadly.io), plus iTunes and iCloud from Apple's website
+   (not the Microsoft Store versions, which Sideloadly can't use).
+2. Connect the iPhone or iPad by USB and tap "Trust this computer" on it.
+3. In Sideloadly, pick the `.ipa`, enter the Apple ID, and press Start.
+4. On the device, go to Settings > General > VPN & Device Management and trust your Apple ID.
+   On iOS 16 or later, also turn on Settings > Privacy & Security > Developer Mode (the device
+   restarts).
+
+Apps signed with a free Apple ID stop opening after 7 days. Installing again with Sideloadly
+renews them and keeps the app's data (favorites). A paid Apple Developer account ($99/year)
+removes the limit and allows TestFlight.
+
 ## Layout
 
 ```
