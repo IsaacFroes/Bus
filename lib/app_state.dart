@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'bus_tracker.dart';
 import 'location.dart';
 import 'metro.dart';
 import 'models.dart';
@@ -30,6 +31,14 @@ class AppState extends ChangeNotifier {
 
   List<String> _favorites = [];
   final Map<String, Future<LineRoute>> _routes = {};
+  final Map<String, LineRoute> _loadedRoutes = {};
+
+  /// Where buses are between live updates, shared by every map.
+  late final buses = BusTracker(routeOf: (line) {
+    final loaded = _loadedRoutes[line];
+    if (loaded == null) route(line).ignore();
+    return loaded;
+  });
 
   /// Keeps every map north-up (rotation gestures off).
   bool northLocked = true;
@@ -183,7 +192,7 @@ class AppState extends ChangeNotifier {
     final future = _loadRoute(lineRef);
     _routes[lineRef] = future;
     // Don't cache failures, so a retry hits the network again.
-    future.then<void>((_) {}, onError: (Object _) {
+    future.then<void>((r) => _loadedRoutes[lineRef] = r, onError: (Object _) {
       _routes.remove(lineRef);
     });
     return future;

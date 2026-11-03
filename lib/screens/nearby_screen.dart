@@ -8,6 +8,7 @@ import '../metro.dart';
 import '../models.dart';
 import '../widgets/auto_refresh.dart';
 import '../widgets/bus_map.dart';
+import '../widgets/live_buses.dart';
 import '../widgets/common.dart';
 import '../widgets/line_badge.dart';
 import '../widgets/split_view.dart';
@@ -200,19 +201,14 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
             stopMarker(place.position, color: place.served.first.$1.color, onTap: () => _openMetro(place)),
           if (_origin != null) userMarker(_origin!, manual: _manual),
         ]),
-        MarkerLayer(markers: [
-          if (_origin != null)
-            for (final v in _vehicles)
-              if (_distance(_origin!, v.position) <= _busRadius)
-                busMarker(
-                  v.position,
-                  v.lineRef,
-                  bearing: v.bearing,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => LinePage(lineRef: v.lineRef)),
-                  ),
-                ),
-        ]),
+        if (_origin case final origin?)
+          LiveBusLayer(
+            vehicles: _vehicles,
+            where: (p) => _distance(origin, p) <= _busRadius,
+            onTap: (v) => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => LinePage(lineRef: v.lineRef)),
+            ),
+          ),
       ],
     );
   }

@@ -148,7 +148,7 @@ class Arrival {
 }
 
 class Vehicle {
-  const Vehicle({required this.id, required this.lineRef, required this.position, this.bearing});
+  const Vehicle({required this.id, required this.lineRef, required this.position, this.bearing, this.speed});
 
   final String id;
   final String lineRef;
@@ -156,6 +156,9 @@ class Vehicle {
 
   /// Heading in degrees clockwise from north.
   final double? bearing;
+
+  /// Current speed in metres per second.
+  final double? speed;
 
   static Vehicle? tryParse(Map<String, dynamic> j) {
     final lat = double.tryParse('${j['latitude']}');
@@ -166,6 +169,7 @@ class Vehicle {
       lineRef: '${j['lineCode']}',
       position: LatLng(lat, lon),
       bearing: double.tryParse('${j['bearing']}'),
+      speed: double.tryParse('${j['speed']}'),
     );
   }
 }

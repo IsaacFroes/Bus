@@ -7,6 +7,7 @@ import '../widgets/auto_refresh.dart';
 import '../widgets/bus_map.dart';
 import '../widgets/common.dart';
 import '../widgets/line_badge.dart';
+import '../widgets/live_buses.dart';
 import 'stop_page.dart';
 import 'stop_search.dart';
 
@@ -128,7 +129,7 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
                 MarkerLayer(markers: [
                   for (final s in stops) stopMarker(s.position, onTap: () => openStop(context, s.ref)),
                 ]),
-              MarkerLayer(markers: [for (final v in buses) busMarker(v.position, v.lineRef, bearing: v.bearing)]),
+              LiveBusLayer(vehicles: buses),
               if (app.userLocation != null) MarkerLayer(markers: [userMarker(app.userLocation!)]),
             ],
           ),

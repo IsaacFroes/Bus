@@ -10,6 +10,7 @@ import '../widgets/auto_refresh.dart';
 import '../widgets/bus_map.dart';
 import '../widgets/common.dart';
 import '../widgets/line_badge.dart';
+import '../widgets/live_buses.dart';
 import '../widgets/split_view.dart';
 
 void openStop(BuildContext context, String stopRef) {
@@ -150,10 +151,10 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
       // With a line selected, all its buses; otherwise the ones on their way here.
       if (line != null)
         for (final v in _lineVehicles)
-          if (seen.add(v.id)) busMarker(v.position, v.lineRef, bearing: v.bearing),
+          if (seen.add(v.id)) v,
       for (final a in _visibleArrivals)
         if (a.vehiclePosition != null && seen.add(a.vehicleId))
-          busMarker(a.vehiclePosition!, a.lineRef, bearing: a.bearing),
+          Vehicle(id: a.vehicleId, lineRef: a.lineRef, position: a.vehiclePosition!, bearing: a.bearing),
     ];
     final route = _lineRoute;
     return BusMap(
@@ -170,7 +171,8 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
               borderStrokeWidth: 1,
             ),
           ]),
-        MarkerLayer(markers: [stopMarker(stop.position, selected: true), ...buses]),
+        MarkerLayer(markers: [stopMarker(stop.position, selected: true)]),
+        LiveBusLayer(vehicles: buses),
       ],
     );
   }

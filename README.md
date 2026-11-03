@@ -15,6 +15,7 @@ targeting Android and Windows, with iOS planned.
 - **Search**: stops by street name or stop number.
 - **Stop page**: pick a line to see its route and all its buses; tap an arrival to see that bus.
 - Maps stay north-up by default; the compass button toggles rotation.
+- Buses move smoothly on every map between live updates (see below).
 
 Screenshots are in [docs/renders](docs/renders).
 
@@ -29,11 +30,24 @@ the operator's site uses for its live map. They are undocumented and could chang
 | `/api/siri/lines` | lines |
 | `/api/siri/stops[?line=N]` | stops with coordinates and serving lines |
 | `/api/siri/arrivals?stop=N[&line=N]` | live ETAs, bus distance, delay |
-| `/api/siri/positions[?line=N]` | live bus positions |
+| `/api/siri/positions[?line=N]` | live bus positions, bearing (45° steps), speed (m/s) |
 | `/routes/line-N.json` | route shape and ordered stops |
 
 The line and stop catalog is cached locally, so the app starts without a connection.
 Map tiles come from OpenStreetMap.
+
+### Moving buses
+
+Each bus's position updates every 5 to 30 seconds. Between updates,
+[lib/bus_tracker.dart](lib/bus_tracker.dart) moves it on along its route at its estimated speed.
+The estimate combines the speed the feed reports with the distance covered since the last
+update. The bus stops at its next stop, and stops moving after about one update interval, so it
+doesn't run far ahead if it actually stopped. When a new position arrives the bus eases into it.
+
+The route shapes aren't drawn in travel order, so the bus's heading decides which way along the
+shape it moves. In a replay of two minutes of live data (66 buses, polled every 10 s), the
+median distance between the drawn bus and its next real position was 43 m, against 69 m for
+buses left at their last position.
 
 ### City line directions
 

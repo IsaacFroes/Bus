@@ -28,13 +28,17 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final tabs = [
+      FavoritesScreen(active: _index == 0, onBrowse: _select),
+      NearbyScreen(active: _index == 1),
+      const LinesScreen(),
+      MapScreen(active: _index == 3),
+    ];
     final body = IndexedStack(
       index: _index,
       children: [
-        FavoritesScreen(active: _index == 0, onBrowse: _select),
-        NearbyScreen(active: _index == 1),
-        const LinesScreen(),
-        MapScreen(active: _index == 3),
+        // Hidden tabs stay alive but stop animating (e.g. moving buses).
+        for (final (i, tab) in tabs.indexed) TickerMode(enabled: i == _index, child: tab),
       ],
     );
 

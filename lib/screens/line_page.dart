@@ -7,6 +7,7 @@ import '../widgets/auto_refresh.dart';
 import '../widgets/bus_map.dart';
 import '../widgets/common.dart';
 import '../widgets/line_badge.dart';
+import '../widgets/live_buses.dart';
 import '../widgets/split_view.dart';
 import 'stop_page.dart';
 
@@ -139,7 +140,7 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
               onTap: () => _selectStop(s),
             ),
         ]),
-        MarkerLayer(markers: [for (final v in _vehicles) busMarker(v.position, v.lineRef, bearing: v.bearing)]),
+        LiveBusLayer(vehicles: _vehicles),
       ],
     );
   }
