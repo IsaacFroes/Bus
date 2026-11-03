@@ -139,7 +139,7 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
               onTap: () => _selectStop(s),
             ),
         ]),
-        MarkerLayer(markers: [for (final v in _vehicles) busMarker(v.position, v.lineRef)]),
+        MarkerLayer(markers: [for (final v in _vehicles) busMarker(v.position, v.lineRef, bearing: v.bearing)]),
       ],
     );
   }

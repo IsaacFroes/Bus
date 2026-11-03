@@ -16,6 +16,7 @@ class AppState extends ChangeNotifier {
 
   static const _kFavorites = 'favorites';
   static const _kCatalog = 'catalog';
+  static const _kNorthLocked = 'northLocked';
 
   final BusApi api;
   SharedPreferences? _prefs;
@@ -29,6 +30,15 @@ class AppState extends ChangeNotifier {
 
   List<String> _favorites = [];
   final Map<String, Future<LineRoute>> _routes = {};
+
+  /// Keeps every map north-up (rotation gestures off).
+  bool northLocked = true;
+
+  void setNorthLocked(bool value) {
+    northLocked = value;
+    _prefs?.setBool(_kNorthLocked, value);
+    notifyListeners();
+  }
 
   /// Metropolitan lines (scheduled only), bundled with the app.
   List<MetroLine> metroLines = const [];
@@ -80,6 +90,7 @@ class AppState extends ChangeNotifier {
   Future<void> loadLocal() async {
     _prefs = await SharedPreferences.getInstance();
     _favorites = _prefs!.getStringList(_kFavorites) ?? [];
+    northLocked = _prefs!.getBool(_kNorthLocked) ?? true;
     metroLines = MetroLine.parseAll(await rootBundle.loadString('assets/metro.json'));
     metroStops = MetroStopPlace.index(metroLines);
     _directions = CityDirection.parseAll(

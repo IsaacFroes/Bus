@@ -6,10 +6,12 @@ import '../app_state.dart';
 import '../format.dart';
 import '../metro.dart';
 import '../models.dart';
+import '../widgets/auto_refresh.dart';
 import '../widgets/bus_map.dart';
 import '../widgets/common.dart';
 import '../widgets/line_badge.dart';
 import '../widgets/split_view.dart';
+import 'line_page.dart';
 import 'metro_line_page.dart';
 import 'stop_page.dart';
 import 'stop_search.dart';
@@ -24,8 +26,11 @@ class NearbyScreen extends StatefulWidget {
   State<NearbyScreen> createState() => _NearbyScreenState();
 }
 
-class _NearbyScreenState extends State<NearbyScreen> {
+class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
   static const _radius = 800.0;
+
+  /// Live buses within this distance are shown on the map.
+  static const _busRadius = 1500.0;
   static const _minResults = 6;
   static const _maxResults = 30;
   static const _distance = Distance();
@@ -36,6 +41,24 @@ class _NearbyScreenState extends State<NearbyScreen> {
   bool _locating = false;
   String? _notice;
   bool _mapReady = false;
+  List<Vehicle> _vehicles = const [];
+
+  @override
+  Duration get refreshInterval => const Duration(seconds: 10);
+
+  @override
+  bool get refreshActive => widget.active;
+
+  /// Live positions of every bus; the map shows the ones near the origin.
+  @override
+  Future<void> refresh() async {
+    try {
+      final v = await AppScope.of(context, listen: false).api.fetchVehicles();
+      if (mounted) setState(() => _vehicles = v);
+    } catch (_) {
+      // Keep the last positions; the next tick retries.
+    }
+  }
 
   @override
   void initState() {
@@ -46,7 +69,11 @@ class _NearbyScreenState extends State<NearbyScreen> {
   @override
   void didUpdateWidget(NearbyScreen old) {
     super.didUpdateWidget(old);
-    if (widget.active && !old.active && _origin == null) _locate();
+    if (widget.active && !old.active) {
+      if (_origin == null) _locate();
+      refresh();
+    }
+    syncAutoRefresh();
   }
 
   Future<void> _locate() async {
@@ -172,6 +199,19 @@ class _NearbyScreenState extends State<NearbyScreen> {
           for (final (place, _) in metro)
             stopMarker(place.position, color: place.served.first.$1.color, onTap: () => _openMetro(place)),
           if (_origin != null) userMarker(_origin!, manual: _manual),
+        ]),
+        MarkerLayer(markers: [
+          if (_origin != null)
+            for (final v in _vehicles)
+              if (_distance(_origin!, v.position) <= _busRadius)
+                busMarker(
+                  v.position,
+                  v.lineRef,
+                  bearing: v.bearing,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => LinePage(lineRef: v.lineRef)),
+                  ),
+                ),
         ]),
       ],
     );

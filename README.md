@@ -5,13 +5,16 @@ targeting Android and Windows, with iOS planned.
 
 - **Favorites**: saved stops with every line on its way, the ETA, the next bus,
   and how far the bus is from the stop. Drag to reorder.
-- **Nearby**: closest stops to your position, or to any point you tap on the map.
+- **Nearby**: closest stops to your position, or to any point you tap on the map, with the
+  live buses around it.
 - **Lines**: every line, with its route on a map, its stops in order, and live buses.
 - **Map**: every bus in service right now, with an optional line filter.
 - **Metropolitan lines** (Avanza: Santa Marta 20 and 29, Villamayor 23/34, 26 and N34):
   published timetables only, since no live data exists for them. Each line shows its route,
   its stops, the next departures from the terminus, and the full timetable by day type.
 - **Search**: stops by street name or stop number.
+- **Stop page**: pick a line to see its route and all its buses; tap an arrival to see that bus.
+- Maps stay north-up by default; the compass button toggles rotation.
 
 Screenshots are in [docs/renders](docs/renders).
 

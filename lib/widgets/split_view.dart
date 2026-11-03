@@ -41,6 +41,9 @@ class _MapListSplitState extends State<MapListSplit> {
   static const _minListWidth = 280.0;
   static const _minMapWidth = 240.0;
 
+  /// Map height or list width when the current drag started.
+  double _dragStart = 0;
+
   double get _fraction => _fractions[widget.id] ?? widget.mapFraction;
   double get _width => _widths[widget.id] ?? widget.listWidth;
 
@@ -59,7 +62,9 @@ class _MapListSplitState extends State<MapListSplit> {
           Expanded(child: widget.map),
           _Handle(
             axis: Axis.vertical,
-            onDrag: (d) => setState(() => _widths[widget.id] = (width - d).clamp(_minListWidth, max)),
+            onStart: () => _dragStart = width,
+            // Dragging right shrinks the list on the right.
+            onDrag: (moved) => setState(() => _widths[widget.id] = (_dragStart - moved).clamp(_minListWidth, max)),
             onReset: _reset,
           ),
           SizedBox(width: width, child: widget.list),
@@ -72,7 +77,9 @@ class _MapListSplitState extends State<MapListSplit> {
         SizedBox(height: mapHeight, child: widget.map),
         _Handle(
           axis: Axis.horizontal,
-          onDrag: (d) => setState(() => _fractions[widget.id] = ((mapHeight + d).clamp(_minMap, maxMap)) / height),
+          onStart: () => _dragStart = mapHeight,
+          onDrag: (moved) =>
+              setState(() => _fractions[widget.id] = (_dragStart + moved).clamp(_minMap, maxMap) / height),
           onReset: _reset,
         ),
         Expanded(child: widget.list),
@@ -82,35 +89,60 @@ class _MapListSplitState extends State<MapListSplit> {
 }
 
 /// The divider: a bar with a grip, dragged along the other axis.
-class _Handle extends StatelessWidget {
-  const _Handle({required this.axis, required this.onDrag, required this.onReset});
+///
+/// Reports the total distance moved since the drag started (not per-event
+/// deltas), so the divider stays under the finger even when several pointer
+/// events arrive between frames.
+class _Handle extends StatefulWidget {
+  const _Handle({required this.axis, required this.onStart, required this.onDrag, required this.onReset});
 
   /// Axis.horizontal for a horizontal bar (dragged up and down).
   final Axis axis;
+  final VoidCallback onStart;
   final ValueChanged<double> onDrag;
   final VoidCallback onReset;
 
   @override
+  State<_Handle> createState() => _HandleState();
+}
+
+class _HandleState extends State<_Handle> {
+  Offset _origin = Offset.zero;
+
+  bool get _horizontal => widget.axis == Axis.horizontal;
+
+  void _start(DragStartDetails d) {
+    _origin = d.globalPosition;
+    widget.onStart();
+  }
+
+  void _update(DragUpdateDetails d) {
+    final moved = d.globalPosition - _origin;
+    widget.onDrag(_horizontal ? moved.dy : moved.dx);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final horizontal = axis == Axis.horizontal;
-    const thickness = 14.0;
+    const thickness = 16.0;
     final grip = Container(
-      width: horizontal ? 36 : 4,
-      height: horizontal ? 4 : 36,
+      width: _horizontal ? 40 : 4,
+      height: _horizontal ? 4 : 40,
       decoration: BoxDecoration(color: scheme.outline, borderRadius: BorderRadius.circular(2)),
     );
     return MouseRegion(
-      cursor: horizontal ? SystemMouseCursors.resizeRow : SystemMouseCursors.resizeColumn,
+      cursor: _horizontal ? SystemMouseCursors.resizeRow : SystemMouseCursors.resizeColumn,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         dragStartBehavior: DragStartBehavior.down,
-        onVerticalDragUpdate: horizontal ? (d) => onDrag(d.delta.dy) : null,
-        onHorizontalDragUpdate: horizontal ? null : (d) => onDrag(d.delta.dx),
-        onDoubleTap: onReset,
+        onVerticalDragStart: _horizontal ? _start : null,
+        onVerticalDragUpdate: _horizontal ? _update : null,
+        onHorizontalDragStart: _horizontal ? null : _start,
+        onHorizontalDragUpdate: _horizontal ? null : _update,
+        onDoubleTap: widget.onReset,
         child: Container(
-          width: horizontal ? double.infinity : thickness,
-          height: horizontal ? thickness : double.infinity,
+          width: _horizontal ? double.infinity : thickness,
+          height: _horizontal ? thickness : double.infinity,
           color: scheme.surfaceContainerHigh,
           alignment: Alignment.center,
           child: grip,

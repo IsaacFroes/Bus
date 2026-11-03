@@ -128,7 +128,7 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
                 MarkerLayer(markers: [
                   for (final s in stops) stopMarker(s.position, onTap: () => openStop(context, s.ref)),
                 ]),
-              MarkerLayer(markers: [for (final v in buses) busMarker(v.position, v.lineRef)]),
+              MarkerLayer(markers: [for (final v in buses) busMarker(v.position, v.lineRef, bearing: v.bearing)]),
               if (app.userLocation != null) MarkerLayer(markers: [userMarker(app.userLocation!)]),
             ],
           ),

@@ -79,6 +79,7 @@ class Arrival {
     this.distanceMeters,
     this.delay,
     this.vehiclePosition,
+    this.bearing,
   });
 
   final String lineRef;
@@ -93,6 +94,9 @@ class Arrival {
   /// Positive when the bus runs late, negative when early.
   final Duration? delay;
   final LatLng? vehiclePosition;
+
+  /// The bus's heading in degrees clockwise from north.
+  final double? bearing;
 
   /// Final destination of the trip, without the stop number.
   String get destination {
@@ -116,6 +120,7 @@ class Arrival {
       delay: _parseIsoDuration(j['delay']),
       vehiclePosition:
           (lat != null && lon != null && (lat != 0 || lon != 0)) ? LatLng(lat, lon) : null,
+      bearing: double.tryParse('${j['bearing']}'),
     );
   }
 
@@ -143,18 +148,25 @@ class Arrival {
 }
 
 class Vehicle {
-  const Vehicle({required this.id, required this.lineRef, required this.position});
+  const Vehicle({required this.id, required this.lineRef, required this.position, this.bearing});
 
   final String id;
   final String lineRef;
   final LatLng position;
+
+  /// Heading in degrees clockwise from north.
+  final double? bearing;
 
   static Vehicle? tryParse(Map<String, dynamic> j) {
     final lat = double.tryParse('${j['latitude']}');
     final lon = double.tryParse('${j['longitude']}');
     if (lat == null || lon == null) return null;
     return Vehicle(
-        id: '${j['vehicleId']}', lineRef: '${j['lineCode']}', position: LatLng(lat, lon));
+      id: '${j['vehicleId']}',
+      lineRef: '${j['lineCode']}',
+      position: LatLng(lat, lon),
+      bearing: double.tryParse('${j['bearing']}'),
+    );
   }
 }
 

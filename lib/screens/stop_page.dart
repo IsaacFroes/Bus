@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../app_state.dart';
 import '../format.dart';
@@ -31,6 +32,11 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
   DateTime? _updated;
   bool _loading = false;
   String? _lineFilter;
+  final _map = MapController();
+
+  /// With a line selected: its route and every bus of it.
+  LineRoute? _lineRoute;
+  List<Vehicle> _lineVehicles = const [];
 
   @override
   Duration get refreshInterval => const Duration(seconds: 15);
@@ -40,7 +46,10 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     if (_loading) return;
     setState(() => _loading = true);
     try {
-      final list = await AppScope.of(context, listen: false).api.fetchArrivals(widget.stopRef);
+      final api = AppScope.of(context, listen: false).api;
+      final line = _lineFilter;
+      if (line != null) _refreshLineVehicles(line);
+      final list = await api.fetchArrivals(widget.stopRef);
       if (!mounted) return;
       setState(() {
         _arrivals = list;
@@ -91,18 +100,76 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     );
   }
 
+  Future<void> _refreshLineVehicles(String line) async {
+    try {
+      final v = await AppScope.of(context, listen: false).api.fetchVehicles(line: line);
+      if (mounted && _lineFilter == line) setState(() => _lineVehicles = v);
+    } catch (_) {
+      // Keep the last positions.
+    }
+  }
+
+  /// Shows [line]'s route and buses, framing the stop and its next bus.
+  Future<void> _setLineFilter(String? line) async {
+    setState(() {
+      _lineFilter = line;
+      _lineRoute = null;
+      _lineVehicles = const [];
+    });
+    final stop = AppScope.of(context, listen: false).stop(widget.stopRef);
+    if (line == null) {
+      if (stop != null) _map.move(stop.position, 16);
+      return;
+    }
+    final next = _visibleArrivals.where((a) => a.vehiclePosition != null).firstOrNull;
+    if (stop != null) _frame(stop.position, next?.vehiclePosition);
+    _refreshLineVehicles(line);
+    try {
+      final route = await AppScope.of(context, listen: false).route(line);
+      if (mounted && _lineFilter == line) setState(() => _lineRoute = route);
+    } catch (_) {
+      // The buses still show without the route line.
+    }
+  }
+
+  void _frame(LatLng stop, LatLng? bus) {
+    if (bus == null) {
+      _map.move(stop, 16);
+    } else {
+      _map.fitCamera(CameraFit.coordinates(coordinates: [stop, bus], padding: const EdgeInsets.all(56), maxZoom: 17));
+    }
+  }
+
   List<Arrival> get _visibleArrivals =>
       (_arrivals ?? const []).where((a) => _lineFilter == null || a.lineRef == _lineFilter).toList();
 
   Widget _buildMap(BusStop stop) {
     final seen = <String>{};
+    final line = _lineFilter;
     final buses = [
+      // With a line selected, all its buses; otherwise the ones on their way here.
+      if (line != null)
+        for (final v in _lineVehicles)
+          if (seen.add(v.id)) busMarker(v.position, v.lineRef, bearing: v.bearing),
       for (final a in _visibleArrivals)
-        if (a.vehiclePosition != null && seen.add(a.vehicleId)) busMarker(a.vehiclePosition!, a.lineRef),
+        if (a.vehiclePosition != null && seen.add(a.vehicleId))
+          busMarker(a.vehiclePosition!, a.lineRef, bearing: a.bearing),
     ];
+    final route = _lineRoute;
     return BusMap(
+      controller: _map,
       options: MapOptions(initialCenter: stop.position, initialZoom: 16, minZoom: 11, maxZoom: maxMapZoom),
       children: [
+        if (line != null && route != null && route.path.isNotEmpty)
+          PolylineLayer(polylines: [
+            Polyline(
+              points: route.path,
+              color: LineColors.of(line).withValues(alpha: 0.8),
+              strokeWidth: 4,
+              borderColor: Colors.white,
+              borderStrokeWidth: 1,
+            ),
+          ]),
         MarkerLayer(markers: [stopMarker(stop.position, selected: true), ...buses]),
       ],
     );
@@ -133,7 +200,14 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
       body = ListView.separated(
         itemCount: arrivals.length,
         separatorBuilder: (_, _) => const Divider(height: 1, indent: 72),
-        itemBuilder: (_, i) => ArrivalTile(arrival: arrivals[i], now: now),
+        itemBuilder: (_, i) => ArrivalTile(
+          arrival: arrivals[i],
+          now: now,
+          // Show where this bus is, together with the stop.
+          onTap: arrivals[i].vehiclePosition == null || stop == null
+              ? null
+              : () => _frame(stop.position, arrivals[i].vehiclePosition),
+        ),
       );
     }
 
@@ -152,7 +226,7 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
                   child: ChoiceChip(
                     label: const Text('All'),
                     selected: _lineFilter == null,
-                    onSelected: (_) => setState(() => _lineFilter = null),
+                    onSelected: (_) => _setLineFilter(null),
                   ),
                 ),
                 for (final l in lines)
@@ -162,7 +236,7 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
                       avatar: CircleAvatar(backgroundColor: LineColors.of(l), radius: 6),
                       label: Text([l, ?destinations[l]].join(' · ')),
                       selected: _lineFilter == l,
-                      onSelected: (sel) => setState(() => _lineFilter = sel ? l : null),
+                      onSelected: (sel) => _setLineFilter(sel ? l : null),
                     ),
                   ),
               ],
