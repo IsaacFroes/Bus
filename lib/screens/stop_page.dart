@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../api.dart';
 import '../app_state.dart';
+import '../follow.dart';
 import '../format.dart';
 import '../models.dart';
 import '../widgets/arrivals.dart';
@@ -180,10 +181,41 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     );
   }
 
+  /// Follows [a] in the notification tray, or stops following it.
+  Future<void> _toggleFollow(BusStop stop, Arrival a) async {
+    final follower = AppScope.of(context, listen: false).follower;
+    final messenger = ScaffoldMessenger.of(context);
+    void show(String text, [SnackBarAction? action]) => messenger
+      ..hideCurrentSnackBar()
+      // Messages with an action stay until dismissed unless told otherwise.
+      ..showSnackBar(SnackBar(content: Text(text), action: action, persist: false));
+
+    if (follower.isFollowing(stop.ref, a.vehicleId)) {
+      await follower.unfollow(stop.ref, a.vehicleId);
+      show('Stopped following bus ${a.lineRef}');
+      return;
+    }
+    switch (await follower.follow(stop, a)) {
+      case FollowResult.following:
+        show(
+          'Following bus ${a.lineRef} in your notifications',
+          SnackBarAction(label: 'Undo', onPressed: () => follower.unfollow(stop.ref, a.vehicleId)),
+        );
+      case FollowResult.notificationsDenied:
+        show(
+          'Allow notifications to follow buses',
+          SnackBarAction(label: 'Settings', onPressed: follower.openSettings),
+        );
+      case FollowResult.unsupported:
+        show('Following buses in notifications works on Android phones');
+    }
+  }
+
   Widget _buildList(BusStop? stop) {
     final theme = Theme.of(context);
     final now = DateTime.now();
     final arrivals = _visibleArrivals;
+    final follower = AppScope.of(context).follower;
     final lines = stop?.lines ?? const <String>[];
     // Where each line heads from this stop, for the filter chips.
     final destinations = <String, String>{};
@@ -213,6 +245,8 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
           onTap: arrivals[i].vehiclePosition == null || stop == null
               ? null
               : () => _frame(stop.position, arrivals[i].vehiclePosition),
+          onLongPress: stop == null || arrivals[i].vehicleId.isEmpty ? null : () => _toggleFollow(stop, arrivals[i]),
+          following: stop != null && follower.isFollowing(stop.ref, arrivals[i].vehicleId),
         ),
       );
     }
@@ -253,9 +287,12 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
           Padding(
             padding: const EdgeInsets.all(8),
             child: Text(
-              _error != null
-                  ? 'Update failed · showing data from ${formatClockSeconds(_updated!)}'
-                  : 'Updated ${formatClockSeconds(_updated!)} · refreshes every 15 s',
+              [
+                _error != null
+                    ? 'Update failed · showing data from ${formatClockSeconds(_updated!)}'
+                    : 'Updated ${formatClockSeconds(_updated!)} · refreshes every 15 s',
+                if (follower.supported && arrivals.isNotEmpty) 'Hold a bus to follow it in your notifications',
+              ].join('\n'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: _error != null ? theme.colorScheme.error : theme.colorScheme.outline,

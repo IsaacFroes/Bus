@@ -14,6 +14,8 @@ targeting Android and Windows, with iOS planned.
   its stops, the next departures from the terminus, and the full timetable by day type.
 - **Search**: stops by street name or stop number.
 - **Stop page**: pick a line to see its route and all its buses; tap an arrival to see that bus.
+- **Follow a bus** (Android): hold an arrival on a stop page to keep it in the notification tray
+  with its arrival time and distance, updated while the app is closed (see below).
 - Maps stay north-up by default; the compass button toggles rotation.
 - Buses move smoothly on every map between live updates (see below).
 - Pull a list down to refresh it (live data refreshes on its own too).
@@ -49,6 +51,32 @@ The route shapes aren't drawn in travel order, so the bus's heading decides whic
 shape it moves. In a replay of two minutes of live data (66 buses, polled every 10 s), the
 median distance between the drawn bus and its next real position was 43 m, against 69 m for
 buses left at their last position.
+
+### Following a bus in notifications
+
+On Android, holding an arrival on a stop page starts
+[BusFollowService](android/app/src/main/kotlin/com/isaac/salamanca_bus/BusFollowService.kt).
+This foreground service (type `dataSync`) polls that stop's arrivals every 15 s and keeps one
+notification per bus. Each shows the arrival time, distance, due time, and a progress bar from
+where following began. The notification turns into "has reached" when the bus leaves the stop's
+list, or "lost track" if it vanishes early. Following also stops on "Stop following", on dismissal,
+or after 2 hours. Tapping a notification opens the stop. The Flutter side is
+[lib/follow.dart](lib/follow.dart), over the `salamanca_bus/follow` method channel.
+
+On Android 16 the notifications are **Live Updates**: a status bar chip ("5 min"), pinned at the
+top of the shade, and on the lock screen. The app requests promotion with the
+`android.requestPromotedOngoing` extra and sets `android.shortCriticalText`. It also uses
+`Notification.ProgressStyle` with the bus moving towards the stop. Pixel's **At a Glance** isn't
+open to other apps; it only shows Google's own sources. Live Updates are the closest equivalent.
+
+iPhone can't refresh a notification from the background without a push server, so following is
+Android-only.
+
+### App bubbles
+
+Android 17 can open any app as a floating bubble (long-press the app icon, then "Bubble"). The
+main activity is resizeable and handles size changes itself, so it moves into a bubble without
+restarting. Its layouts adapt to the small window (checked at 343×533 dp).
 
 ### City line directions
 

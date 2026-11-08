@@ -86,6 +86,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutoRefresh {
       ..showSnackBar(SnackBar(
         content: Text('Removed ${app.stop(ref)?.name ?? 'stop $ref'}'),
         action: SnackBarAction(label: 'Undo', onPressed: () => app.insertFavorite(index, ref)),
+        // Messages with an action stay until dismissed unless told otherwise.
+        persist: false,
       ));
   }
 

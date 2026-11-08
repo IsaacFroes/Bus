@@ -55,11 +55,22 @@ class BusDistanceText extends StatelessWidget {
 
 /// One bus on its way to a stop.
 class ArrivalTile extends StatelessWidget {
-  const ArrivalTile({super.key, required this.arrival, required this.now, this.onTap});
+  const ArrivalTile({
+    super.key,
+    required this.arrival,
+    required this.now,
+    this.onTap,
+    this.onLongPress,
+    this.following = false,
+  });
 
   final Arrival arrival;
   final DateTime now;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  /// Shown in the notification tray (see BusFollower).
+  final bool following;
 
   @override
   Widget build(BuildContext context) {
@@ -67,18 +78,29 @@ class ArrivalTile extends StatelessWidget {
     final delay = formatDelay(arrival.delay);
     return ListTile(
       onTap: onTap,
+      onLongPress: onLongPress,
       leading: LineBadge(arrival.lineRef, size: 36),
       title: Text(arrival.destination, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: BusDistanceText(arrival, extra: delay),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          EtaText(arrival, now: now),
-          if (arrival.expected.difference(now).inMinutes < 60)
-            Text(formatClock(arrival.expected), style: theme.textTheme.bodySmall),
-        ],
-      ),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (following)
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Tooltip(
+              message: 'Following in notifications',
+              child: Icon(Icons.notifications_active, size: 20, color: theme.colorScheme.primary),
+            ),
+          ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            EtaText(arrival, now: now),
+            if (arrival.expected.difference(now).inMinutes < 60)
+              Text(formatClock(arrival.expected), style: theme.textTheme.bodySmall),
+          ],
+        ),
+      ]),
     );
   }
 }

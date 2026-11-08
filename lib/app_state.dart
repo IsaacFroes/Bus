@@ -7,13 +7,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
 import 'bus_tracker.dart';
+import 'follow.dart';
 import 'location.dart';
 import 'metro.dart';
 import 'models.dart';
 
 /// App-wide state: the line/stop catalog and the user's favorite stops.
 class AppState extends ChangeNotifier {
-  AppState({BusApi? api}) : api = api ?? BusApi();
+  AppState({BusApi? api, BusFollower? follower})
+      : api = api ?? BusApi(),
+        follower = follower ?? BusFollower() {
+    this.follower.addListener(notifyListeners);
+  }
 
   static const _kFavorites = 'favorites';
   static const _kCatalog = 'catalog';
@@ -21,6 +26,9 @@ class AppState extends ChangeNotifier {
 
   final BusApi api;
   SharedPreferences? _prefs;
+
+  /// Buses followed in the notification tray (Android).
+  final BusFollower follower;
 
   List<BusLine> lines = const [];
   List<BusStop> stops = const [];
