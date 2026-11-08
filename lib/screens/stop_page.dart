@@ -16,7 +16,7 @@ import '../widgets/live_buses.dart';
 import '../widgets/split_view.dart';
 
 void openStop(BuildContext context, String stopRef) {
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => StopPage(stopRef: stopRef)));
+  Navigator.of(context).push(StopPage.route(stopRef));
 }
 
 /// Live arrivals at a single stop, with the approaching buses on a map.
@@ -24,6 +24,14 @@ class StopPage extends StatefulWidget {
   const StopPage({super.key, required this.stopRef});
 
   final String stopRef;
+
+  /// A route to the stop, named so it can be recognised (see [isRouteFor]).
+  static Route<void> route(String stopRef) => MaterialPageRoute<void>(
+        settings: RouteSettings(name: '/stop/$stopRef'),
+        builder: (_) => StopPage(stopRef: stopRef),
+      );
+
+  static bool isRouteFor(Route<dynamic> route, String stopRef) => route.settings.name == '/stop/$stopRef';
 
   @override
   State<StopPage> createState() => _StopPageState();
@@ -368,7 +376,7 @@ class _StopQuickSheetState extends State<StopQuickSheet> {
                 onPressed: () {
                   final nav = Navigator.of(context);
                   nav.pop();
-                  nav.push(MaterialPageRoute(builder: (_) => StopPage(stopRef: widget.stopRef)));
+                  nav.push(StopPage.route(widget.stopRef));
                 },
                 icon: const Icon(Icons.schedule),
                 label: const Text('All arrivals'),

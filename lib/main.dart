@@ -13,9 +13,18 @@ Future<void> main() async {
   state.refreshCatalog();
   runApp(SalamancaBusApp(state: state));
 
-  // A followed bus's notification opens its stop.
-  void open(String stopRef) =>
-      _navigator.currentState?.push(MaterialPageRoute<void>(builder: (_) => StopPage(stopRef: stopRef)));
+  // A followed bus's notification opens its stop, unless it's already showing.
+  void open(String stopRef) {
+    final navigator = _navigator.currentState;
+    if (navigator == null) return;
+    var showing = false;
+    // Looks at the top route without popping anything.
+    navigator.popUntil((route) {
+      showing = StopPage.isRouteFor(route, stopRef);
+      return true;
+    });
+    if (!showing) navigator.push(StopPage.route(stopRef));
+  }
   state.follower.onOpenStop = open;
   final launchStop = await state.follower.takeLaunchStop();
   if (launchStop != null) WidgetsBinding.instance.addPostFrameCallback((_) => open(launchStop));

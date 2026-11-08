@@ -52,6 +52,13 @@ class BusFollowService : Service() {
         const val EXTRA_COLOR = "color"
 
         private const val CHANNEL = "followed_buses"
+
+        /**
+         * Tag of the "has reached" / "lost track" notification. Separate from
+         * the live one so the system's removal of that one when the service
+         * stops can't take the final one with it.
+         */
+        private const val FINAL_TAG = "ended"
         private const val POLL_MS = 15_000L
 
         /** Gives up on a bus that hasn't arrived after this long. */
@@ -136,7 +143,7 @@ class BusFollowService : Service() {
         val vehicleId = intent.getStringExtra(EXTRA_VEHICLE_ID) ?: return
         val key = keyOf(stopRef, vehicleId)
         val distance = intent.getIntExtra(EXTRA_DISTANCE, -1)
-        follows[key] = Follow(
+        val follow = Follow(
             key = key,
             stopRef = stopRef,
             stopName = intent.getStringExtra(EXTRA_STOP_NAME) ?: stopRef,
@@ -147,6 +154,9 @@ class BusFollowService : Service() {
             expected = intent.getLongExtra(EXTRA_EXPECTED, System.currentTimeMillis()),
             distance = distance.takeIf { it >= 0 },
         )
+        follows[key] = follow
+        // Following the same bus again clears how it ended last time.
+        notifications.cancel(FINAL_TAG, follow.id)
         // Must be foreground within seconds of startForegroundService.
         render()
         changed()
@@ -224,7 +234,7 @@ class BusFollowService : Service() {
         }
         for ((f, _) in ended) follows.remove(f.key)
         render()
-        for ((f, n) in ended) notifications.notify(f.id, n)
+        for ((f, n) in ended) notifications.notify(FINAL_TAG, f.id, n)
         if (ended.isNotEmpty()) changed()
     }
 

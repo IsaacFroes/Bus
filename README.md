@@ -72,11 +72,24 @@ open to other apps; it only shows Google's own sources. Live Updates are the clo
 iPhone can't refresh a notification from the background without a push server, so following is
 Android-only.
 
+Tested on Google Play emulator images:
+- **Android 15:** a plain ongoing notification with a progress bar.
+- **Android 16 QPR2 (36.1):** promoted to a Live Update (`PROMOTED_ONGOING`), with the chip,
+  ProgressStyle bar and lock screen card.
+- **Android 17:** promoted as well.
+
+The "has reached" notification is posted under its own tag (`ended`). Otherwise, removing the
+service's notification when the last bus ends could take it away too.
+
 ### App bubbles
 
 Android 17 can open any app as a floating bubble (long-press the app icon, then "Bubble"). The
 main activity is resizeable and handles size changes itself, so it moves into a bubble without
-restarting. Its layouts adapt to the small window (checked at 343×533 dp).
+restarting. Tested in a bubble on the Android 17 emulator: browsing, search with the keyboard,
+following a bus, and reopening from the notification all stay inside the bubble.
+
+A followed bus's notification opens its stop, but only pushes the page if that stop isn't
+already on top (`StopPage.isRouteFor`).
 
 ### City line directions
 
