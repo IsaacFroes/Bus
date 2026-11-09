@@ -53,8 +53,10 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
   /// Live positions of every bus; the map shows the ones near the origin.
   @override
   Future<void> refresh() async {
+    final app = AppScope.of(context, listen: false);
+    app.recheckServer();
     try {
-      final v = await AppScope.of(context, listen: false).api.fetchVehicles();
+      final v = await app.api.fetchVehicles();
       if (mounted) setState(() => _vehicles = v);
     } catch (_) {
       // Keep the last positions; the next tick retries.
@@ -222,6 +224,7 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 24),
       children: [
+        const ServerOutageNotice(),
         if (_notice != null)
           MaterialBanner(
             content: Text(_notice!),

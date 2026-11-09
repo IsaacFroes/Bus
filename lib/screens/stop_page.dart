@@ -59,6 +59,7 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
   Future<void> refresh() async {
     if (_loading) return;
     setState(() => _loading = true);
+    AppScope.of(context, listen: false).recheckServer();
     try {
       final api = AppScope.of(context, listen: false).api;
       _refreshVehicles(api);
@@ -237,9 +238,14 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     } else if (_arrivals == null) {
       body = const Center(child: CircularProgressIndicator());
     } else if (arrivals.isEmpty) {
-      body = ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [
-        SizedBox(height: 48),
-        MessageView(icon: Icons.schedule, title: 'No buses expected right now'),
+      // During a server outage the list is empty for every stop.
+      final outage = AppScope.of(context).serverEmpty;
+      body = ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
+        const SizedBox(height: 48),
+        MessageView(
+          icon: outage ? Icons.cloud_off : Icons.schedule,
+          title: outage ? 'No live arrivals for now' : 'No buses expected right now',
+        ),
       ]);
     } else {
       body = ListView.separated(
@@ -262,6 +268,7 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const ServerOutageNotice(),
         if (lines.length > 1)
           SizedBox(
             height: 52,

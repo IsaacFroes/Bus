@@ -60,6 +60,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutoRefresh {
     final app = AppScope.of(context, listen: false);
     final refs = app.favoriteRefs;
     if (_loading || refs.isEmpty) return;
+    app.recheckServer();
     // Best effort, for the distance to each stop; failures are silent here.
     if (app.userLocation == null) app.locate();
     setState(() => _loading = true);
@@ -133,6 +134,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutoRefresh {
                 child: ReadableWidth(child: ReorderableListView.builder(
                   buildDefaultDragHandles: false,
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                  header: const ServerOutageNotice(),
                   itemCount: refs.length,
                   onReorderItem: app.reorderFavorite,
                   footer: _updated == null

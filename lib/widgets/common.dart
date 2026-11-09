@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../app_state.dart';
 
 class MessageView extends StatelessWidget {
@@ -90,10 +91,38 @@ class CatalogGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     if (app.stops.isNotEmpty) return child;
-    if (app.catalogError != null && !app.loadingCatalog) {
-      return ErrorView(error: app.catalogError!, onRetry: app.refreshCatalog);
-    }
-    return const Center(child: CircularProgressIndicator());
+    if (app.loadingCatalog) return const Center(child: CircularProgressIndicator());
+    return ErrorView(
+      error: app.catalogError ?? BusApiException('No stops available right now'),
+      onRetry: app.refreshCatalog,
+    );
+  }
+}
+
+/// Shown while the bus server sends no data (an outage on its side), so empty
+/// arrivals aren't mistaken for "no buses".
+class ServerOutageNotice extends StatelessWidget {
+  const ServerOutageNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AppScope.of(context).serverEmpty) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.errorContainer,
+      child: ListTile(
+        dense: true,
+        leading: Icon(Icons.cloud_off, color: scheme.onErrorContainer),
+        title: Text(
+          "The bus server isn't sending live data right now",
+          style: TextStyle(color: scheme.onErrorContainer, fontWeight: FontWeight.w600),
+        ),
+        subtitle: Text(
+          'Lines, stops and timetables still work. Arrival times come back when the server does.',
+          style: TextStyle(color: scheme.onErrorContainer),
+        ),
+      ),
+    );
   }
 }
 

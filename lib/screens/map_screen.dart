@@ -47,8 +47,10 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
 
   @override
   Future<void> refresh() async {
+    final app = AppScope.of(context, listen: false);
+    app.recheckServer();
     try {
-      final v = await AppScope.of(context, listen: false).api.fetchVehicles();
+      final v = await app.api.fetchVehicles();
       if (mounted) setState(() => _vehicles = v);
     } catch (_) {
       // Keep the last positions; the next tick will retry.
@@ -100,7 +102,23 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
         actions: const [StopSearchButton()],
       ),
       body: CatalogGate(
-        child: Stack(children: [
+        child: Column(children: [
+          const ServerOutageNotice(),
+          Expanded(child: _buildMap(context, app, theme, buses, stops)),
+        ]),
+      ),
+      floatingActionButton: app.userLocation == null
+          ? null
+          : FloatingActionButton.small(
+              tooltip: 'My location',
+              onPressed: () => _map.move(app.userLocation!, 16),
+              child: const Icon(Icons.my_location),
+            ),
+    );
+  }
+
+  Widget _buildMap(BuildContext context, AppState app, ThemeData theme, List<Vehicle> buses, List<BusStop> stops) {
+    return Stack(children: [
           BusMap(
             controller: _map,
             options: MapOptions(
@@ -175,16 +193,7 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
                 ),
               ),
             ),
-        ]),
-      ),
-      floatingActionButton: app.userLocation == null
-          ? null
-          : FloatingActionButton.small(
-              tooltip: 'My location',
-              onPressed: () => _map.move(app.userLocation!, 16),
-              child: const Icon(Icons.my_location),
-            ),
-    );
+        ]);
   }
 }
 

@@ -37,6 +37,11 @@ class AppState extends ChangeNotifier {
   bool loadingCatalog = true;
   Object? catalogError;
 
+  /// The server answered but sent no lines or stops: an outage on its side,
+  /// so live arrivals and positions are probably empty too.
+  bool serverEmpty = false;
+  Future<void>? _refreshingCatalog;
+
   List<String> _favorites = [];
   final Map<String, Future<LineRoute>> _routes = {};
   final Map<String, LineRoute> _loadedRoutes = {};
@@ -121,22 +126,31 @@ class AppState extends ChangeNotifier {
       }
     }
     _directionsAtStop = atStop;
+    // The catalog bundled with the app, so it starts even when the server has
+    // nothing, then the last one downloaded.
+    _loadCatalog(await rootBundle.loadString('assets/catalog.json'));
     final cached = _prefs!.getString(_kCatalog);
-    if (cached != null) {
-      try {
-        final j = jsonDecode(cached) as Map<String, dynamic>;
-        _setCatalog(
-          [for (final l in j['lines'] as List) BusLine.fromJson(l)],
-          [for (final s in j['stops'] as List) BusStop.fromJson(s)],
-        );
-        loadingCatalog = false;
-      } catch (_) {
-        // Corrupt cache: ignore, the network refresh will replace it.
-      }
+    if (cached != null) _loadCatalog(cached);
+    loadingCatalog = stops.isEmpty;
+  }
+
+  /// Uses the catalog in [json] unless it's unreadable or empty.
+  void _loadCatalog(String json) {
+    try {
+      final j = jsonDecode(json) as Map<String, dynamic>;
+      final newLines = [for (final l in j['lines'] as List) BusLine.fromJson(l)];
+      final newStops = [for (final s in j['stops'] as List) BusStop.fromJson(s)];
+      if (newLines.isNotEmpty && newStops.isNotEmpty) _setCatalog(newLines, newStops);
+    } catch (_) {
+      // Corrupt: keep what we have; the network refresh will replace it.
     }
   }
 
-  Future<void> refreshCatalog() async {
+  /// Downloads the line and stop catalog. Calls made while one is running
+  /// share it.
+  Future<void> refreshCatalog() => _refreshingCatalog ??= _refreshCatalog().whenComplete(() => _refreshingCatalog = null);
+
+  Future<void> _refreshCatalog() async {
     if (stops.isEmpty) {
       loadingCatalog = true;
       catalogError = null;
@@ -144,21 +158,35 @@ class AppState extends ChangeNotifier {
     }
     try {
       final (newLines, newStops) = await (api.fetchLines(), api.fetchStops()).wait;
-      _setCatalog(newLines, newStops);
-      catalogError = null;
-      await _prefs?.setString(
-        _kCatalog,
-        jsonEncode({
-          'lines': [for (final l in newLines) l.toJson()],
-          'stops': [for (final s in newStops) s.toJson()],
-        }),
-      );
+      if (newLines.isEmpty || newStops.isEmpty) {
+        // An outage on the server's side, not a city without buses: keep the
+        // catalog we have rather than replacing it with nothing.
+        serverEmpty = true;
+        if (stops.isEmpty) catalogError = BusApiException('The bus server is sending no data right now');
+      } else {
+        serverEmpty = false;
+        _setCatalog(newLines, newStops);
+        catalogError = null;
+        await _prefs?.setString(
+          _kCatalog,
+          jsonEncode({
+            'lines': [for (final l in newLines) l.toJson()],
+            'stops': [for (final s in newStops) s.toJson()],
+          }),
+        );
+      }
     } catch (e) {
       // Keep showing cached data if we have it.
       if (stops.isEmpty) catalogError = e is ParallelWaitError ? e.errors.$1 ?? e.errors.$2 : e;
     }
     loadingCatalog = false;
     notifyListeners();
+  }
+
+  /// While the server sends nothing, checks whether it's back; screens call
+  /// this when they refresh.
+  void recheckServer() {
+    if (serverEmpty) refreshCatalog();
   }
 
   void _setCatalog(List<BusLine> newLines, List<BusStop> newStops) {

@@ -36,7 +36,14 @@ the operator's site uses for its live map. They are undocumented and could chang
 | `/api/siri/positions[?line=N]` | live bus positions, bearing (45° steps), speed (m/s) |
 | `/routes/line-N.json` | route shape and ordered stops |
 
-The line and stop catalog is cached locally, so the app starts without a connection.
+The app ships with a copy of the line and stop catalog ([assets/catalog.json](assets/catalog.json),
+rebuilt with [tool/build_catalog.py](tool/build_catalog.py)). It downloads a fresh one at startup
+and keeps the last good download, so it opens without a connection.
+
+During outages the server sometimes answers with empty lists, with no lines, stops, arrivals or
+positions. The app treats that as a failure, not as a city with no buses: it keeps its catalog and
+shows a notice that live data is missing. It checks again on every refresh until the data
+returns.
 Map tiles come from OpenStreetMap.
 
 ### Moving buses
