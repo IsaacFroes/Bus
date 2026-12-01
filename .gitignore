@@ -53,3 +53,7 @@ Reference_images_for_another_app
 
 # OpenStreetMap / API downloads cached by tool/build_metro.py
 /tool/.cache/
+
+# GTFS zips downloaded from the NAP (account required); tool/build_schedule.py
+# turns the newest into assets/schedule.json, which is committed.
+/assets/*.zip

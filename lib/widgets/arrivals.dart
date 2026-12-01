@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../format.dart';
 import '../models.dart';
 import 'line_badge.dart';
@@ -18,14 +19,16 @@ class EtaText extends StatelessWidget {
     return Text(
       formatEta(arrival.expected, now),
       style: (style ?? theme.textTheme.titleMedium)?.copyWith(
-        fontWeight: FontWeight.bold,
-        color: theme.colorScheme.primary,
+        fontWeight: arrival.scheduled ? FontWeight.w500 : FontWeight.bold,
+        // Timetabled, not tracked: shown muted.
+        color: arrival.scheduled ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.primary,
       ),
     );
   }
 }
 
-/// "1.4 km away", or a highlighted "At the stop".
+/// "1.4 km away", a highlighted "At the stop", or "Scheduled" for a bus from
+/// the timetable.
 class BusDistanceText extends StatelessWidget {
   const BusDistanceText(this.arrival, {super.key, this.extra});
 
@@ -38,7 +41,12 @@ class BusDistanceText extends StatelessWidget {
     final d = arrival.distanceMeters;
     final atStop = d != null && d <= 30;
     final text = [
-      if (atStop) 'At the stop' else if (d != null) '${formatDistance(d)} away',
+      if (arrival.scheduled)
+        'Scheduled'
+      else if (atStop)
+        'At the stop'
+      else if (d != null)
+        '${formatDistance(d)} away',
       ?extra,
     ].join(' · ');
     return Text(
@@ -77,8 +85,9 @@ class ArrivalTile extends StatelessWidget {
     final theme = Theme.of(context);
     final delay = formatDelay(arrival.delay);
     return ListTile(
-      onTap: onTap,
-      onLongPress: onLongPress,
+      // A scheduled bus has no position to show or vehicle to follow.
+      onTap: arrival.scheduled ? null : onTap,
+      onLongPress: arrival.scheduled ? null : onLongPress,
       leading: LineBadge(arrival.lineRef, size: 36),
       title: Text(arrival.destination, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: BusDistanceText(arrival, extra: delay),
@@ -112,20 +121,25 @@ class LineArrivalsList extends StatelessWidget {
     required this.arrivals,
     required this.servedLines,
     required this.now,
+    this.horizon = BusApi.arrivalsHorizon,
   });
 
+  /// Live and scheduled ([Arrival.scheduled]) buses.
   final List<Arrival> arrivals;
 
   /// Regular lines that serve the stop; ones with no buses coming are listed.
   final List<String> servedLines;
   final DateTime now;
 
+  /// How far ahead [arrivals] reach, e.g. "90 min".
+  final String horizon;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final groups = <String, List<Arrival>>{};
     for (final a in arrivals) {
-      groups.putIfAbsent('${a.lineRef}|${a.destination}', () => []).add(a);
+      groups.putIfAbsent(a.directionKey, () => []).add(a);
     }
     final withBuses = {for (final a in arrivals) a.lineRef};
     final idle = servedLines.where((l) => !withBuses.contains(l)).toList();
@@ -153,7 +167,11 @@ class LineArrivalsList extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     EtaText(group.first, now: now),
-                    if (group.length > 1) Text('then ${formatEta(group[1].expected, now)}', style: muted),
+                    if (group.length > 1)
+                      Text(
+                        'then ${formatEta(group[1].expected, now)}${group[1].scheduled ? ' (scheduled)' : ''}',
+                        style: muted,
+                      ),
                   ],
                 ),
               ],
@@ -162,14 +180,15 @@ class LineArrivalsList extends StatelessWidget {
         if (groups.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text('No buses on the way right now', style: muted),
+            child: Text('No buses in the next $horizon', style: muted),
           ),
         if (idle.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Row(
               children: [
-                Text(groups.isEmpty ? 'Lines: ' : 'No buses now: ', style: theme.textTheme.bodySmall),
+                Text(groups.isEmpty ? 'Lines: ' : 'Not in the next $horizon: ',
+                    style: theme.textTheme.bodySmall),
                 Expanded(child: LineBadgeRow(idle, size: 18)),
               ],
             ),

@@ -24,19 +24,6 @@ class StopSearchButton extends StatelessWidget {
   }
 }
 
-/// Lower-cases and strips Spanish accents so "jose" finds "José".
-String _fold(String s) {
-  const from = 'áàäâéèëêíìïîóòöôúùüûñç';
-  const to = 'aaaaeeeeiiiioooouuuunc';
-  final lower = s.toLowerCase();
-  final out = StringBuffer();
-  for (final ch in lower.split('')) {
-    final i = from.indexOf(ch);
-    out.write(i >= 0 ? to[i] : ch);
-  }
-  return out.toString();
-}
-
 /// Search stops by street name or stop number.
 class StopSearchDelegate extends SearchDelegate<void> {
   StopSearchDelegate(this.app) : super(searchFieldLabel: 'Stop name or number');
@@ -44,12 +31,12 @@ class StopSearchDelegate extends SearchDelegate<void> {
   final AppState app;
 
   List<BusStop> _results() {
-    final q = _fold(query.trim());
+    final q = foldText(query.trim());
     if (q.isEmpty) return const [];
     final words = q.split(RegExp(r'\s+'));
     final matches = app.stops.where((s) {
       if (s.ref == q) return true;
-      final name = _fold(s.name);
+      final name = foldText(s.name);
       return words.every(name.contains);
     }).toList();
     final here = app.userLocation;

@@ -32,7 +32,7 @@ the operator's site uses for its live map. They are undocumented and could chang
 | --- | --- |
 | `/api/siri/lines` | lines |
 | `/api/siri/stops[?line=N]` | stops with coordinates and serving lines |
-| `/api/siri/arrivals?stop=N[&line=N]` | live ETAs, bus distance, delay |
+| `/api/siri/arrivals?stop=N[&line=N]` | live ETAs, bus distance (bare metres since late 2026), delay, timetabled time; only buses due within about 30 minutes |
 | `/api/siri/positions[?line=N]` | live bus positions, bearing (45° steps), speed (m/s) |
 | `/routes/line-N.json` | route shape and ordered stops |
 
@@ -45,6 +45,38 @@ positions. The app treats that as a failure, not as a city with no buses: it kee
 shows a notice that live data is missing. It checks again on every refresh until the data
 returns.
 Map tiles come from OpenStreetMap.
+
+### Scheduled times (official timetable)
+
+The live feed only lists buses due within about 30 minutes, and leaves out buses it doesn't
+track yet, often ones about to start their trip. The stops' own screens still show those. To
+fill the gaps, the app bundles the official timetable:
+[assets/schedule.json](assets/schedule.json), read by [lib/schedule.dart](lib/schedule.dart).
+
+How it shows on a stop page and in Favorites:
+- **Window:** timetabled buses for the next 90 minutes appear in grey as "Scheduled", next to the
+  live ones.
+- **No doubles:** a live bus reports its trip's timetabled time, so the matching scheduled entry
+  is dropped. In a check on 1 Dec 2026, 45 of 46 live buses matched to the minute and one was 2
+  minutes off. The app allows ±2 minutes.
+- **Lateness:** a scheduled bus inherits the delay of late live buses ahead of it in the same
+  direction.
+- **Outages:** the timetable still shows when the live server sends nothing.
+
+**Source.** The timetable is the GTFS feed "Salamanca de Transportes" from Spain's National Access
+Point, [nap.transportes.gob.es](https://nap.transportes.gob.es). A free account is needed to
+download it. Each file covers about a month. Its licence (*Licencia de datos abiertos del
+Ministerio de Transportes y Movilidad Sostenible*) requires the credit "Powered by MITRAMS" with a
+link to transportes.gob.es. The app shows it on the Lines screen, under "Data sources".
+
+**Monthly update:**
+1. Log in to the NAP and download the new zip.
+2. Put it in `assets/`. Git ignores zips there.
+3. Run `python tool/build_schedule.py`, which uses the newest zip.
+4. Rebuild the app.
+
+Outside the period a timetable covers, the app shows live times only, and "Data sources" says
+when the timetable expired.
 
 ### Moving buses
 

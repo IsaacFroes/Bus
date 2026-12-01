@@ -223,8 +223,10 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
   Widget _buildList(BusStop? stop) {
     final theme = Theme.of(context);
     final now = DateTime.now();
-    final arrivals = _visibleArrivals;
-    final follower = AppScope.of(context).follower;
+    final app = AppScope.of(context);
+    // Live buses, plus timetabled ones the live feed doesn't list.
+    final arrivals = app.withSchedule(widget.stopRef, _visibleArrivals, line: _lineFilter);
+    final follower = app.follower;
     final lines = stop?.lines ?? const <String>[];
     // Where each line heads from this stop, for the filter chips.
     final destinations = <String, String>{};
@@ -238,13 +240,16 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     } else if (_arrivals == null) {
       body = const Center(child: CircularProgressIndicator());
     } else if (arrivals.isEmpty) {
-      // During a server outage the list is empty for every stop.
-      final outage = AppScope.of(context).serverEmpty;
+      // During a server outage the live list is empty for every stop.
+      final outage = app.serverEmpty && !app.hasScheduleToday;
       body = ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
         const SizedBox(height: 48),
         MessageView(
           icon: outage ? Icons.cloud_off : Icons.schedule,
-          title: outage ? 'No live arrivals for now' : 'No buses expected right now',
+          title: outage ? 'No live arrivals for now' : 'No buses in the next ${app.lookAhead}',
+          message: outage || app.hasScheduleToday
+              ? null
+              : "Live times only reach that far; the stop's own screen may show later buses.",
         ),
       ]);
     } else {
@@ -306,6 +311,9 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
                 _error != null
                     ? 'Update failed · showing data from ${formatClockSeconds(_updated!)}'
                     : 'Updated ${formatClockSeconds(_updated!)} · refreshes every 15 s',
+                app.hasScheduleToday
+                    ? 'Live times reach ${BusApi.arrivalsHorizon}; grey ones are from the timetable'
+                    : 'Live times reach ${BusApi.arrivalsHorizon}',
                 if (follower.supported && arrivals.isNotEmpty) 'Hold a bus to follow it in your notifications',
               ].join('\n'),
               textAlign: TextAlign.center,
@@ -370,8 +378,8 @@ class _StopQuickSheetState extends State<StopQuickSheet> {
                     child: Center(child: CircularProgressIndicator()),
                   );
                 }
-                final list = snap.data!.take(3).toList();
-                if (list.isEmpty) return const Text('No buses of this line expected right now');
+                final list = app.withSchedule(widget.stopRef, snap.data!, line: widget.lineRef).take(3).toList();
+                if (list.isEmpty) return Text('No buses of this line in the next ${app.lookAhead}');
                 final now = DateTime.now();
                 return Column(children: [for (final a in list) ArrivalTile(arrival: a, now: now)]);
               },

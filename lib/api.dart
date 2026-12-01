@@ -23,6 +23,11 @@ class BusApi {
   BusApi({http.Client? client}) : _client = client ?? http.Client();
 
   static const baseUrl = 'https://salamancadetransportes.com';
+
+  /// How far ahead arrivals reach: buses due later aren't listed, though
+  /// they're on the road (about 30 minutes since late 2026; up to an hour
+  /// before). The stops' own screens look further ahead.
+  static const arrivalsHorizon = '30 min';
   static const _timeout = Duration(seconds: 15);
 
   final http.Client _client;

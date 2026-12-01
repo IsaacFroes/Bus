@@ -11,6 +11,7 @@ import 'follow.dart';
 import 'location.dart';
 import 'metro.dart';
 import 'models.dart';
+import 'schedule.dart';
 
 /// App-wide state: the line/stop catalog and the user's favorite stops.
 class AppState extends ChangeNotifier {
@@ -60,6 +61,32 @@ class AppState extends ChangeNotifier {
     northLocked = value;
     _prefs?.setBool(_kNorthLocked, value);
     notifyListeners();
+  }
+
+  /// The city buses' official timetable, bundled with the app; null if it's
+  /// missing or unreadable.
+  BusSchedule? schedule;
+
+  /// How far ahead scheduled times are added to a stop's live arrivals.
+  static const scheduleWindow = Duration(minutes: 90);
+
+  bool get hasScheduleToday => schedule?.covers(DateTime.now()) ?? false;
+
+  /// How far ahead a stop's list reaches, e.g. "90 min".
+  String get lookAhead => hasScheduleToday ? '${scheduleWindow.inMinutes} min' : BusApi.arrivalsHorizon;
+
+  /// [live] arrivals at [stopRef] (optionally only [line]'s) plus timetabled
+  /// buses that aren't live: further ahead than the live feed reaches, or not
+  /// tracked yet. During a server outage these are all there is.
+  List<Arrival> withSchedule(String stopRef, List<Arrival> live, {String? line}) {
+    final timetable = schedule;
+    if (timetable == null) return live;
+    final now = DateTime.now();
+    final scheduled = [
+      for (final a in timetable.at(stopRef, now, now.add(scheduleWindow)))
+        if (line == null || a.lineRef == line) a,
+    ];
+    return mergeSchedule(live, scheduled);
   }
 
   /// Metropolitan lines (scheduled only), bundled with the app.
@@ -126,6 +153,11 @@ class AppState extends ChangeNotifier {
       }
     }
     _directionsAtStop = atStop;
+    try {
+      schedule = BusSchedule.parse(await rootBundle.loadString('assets/schedule.json'));
+    } catch (_) {
+      // No timetable: stops show live arrivals only.
+    }
     // The catalog bundled with the app, so it starts even when the server has
     // nothing, then the last one downloaded.
     _loadCatalog(await rootBundle.loadString('assets/catalog.json'));

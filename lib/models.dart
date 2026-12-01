@@ -1,5 +1,7 @@
 import 'package:latlong2/latlong.dart';
 
+import 'format.dart';
+
 double _toDouble(Object? v) => v is num ? v.toDouble() : double.parse('$v');
 
 /// Orders line refs numerically ("2" before "10").
@@ -80,6 +82,8 @@ class Arrival {
     this.delay,
     this.vehiclePosition,
     this.bearing,
+    this.aimed,
+    this.scheduled = false,
   });
 
   final String lineRef;
@@ -97,6 +101,16 @@ class Arrival {
 
   /// The bus's heading in degrees clockwise from north.
   final double? bearing;
+
+  /// The trip's timetabled time at the stop; it identifies the trip in the
+  /// official timetable (see BusSchedule).
+  final DateTime? aimed;
+
+  /// From the timetable, not a tracked bus: no position, distance or delay.
+  final bool scheduled;
+
+  /// Same line and destination, whatever the spelling ("Gran Via", "Gran Vía").
+  String get directionKey => '$lineRef|${foldText(destination).replaceAll(RegExp(r'[^a-z0-9]'), '')}';
 
   /// Final destination of the trip, without the stop number.
   String get destination {
@@ -121,16 +135,18 @@ class Arrival {
       vehiclePosition:
           (lat != null && lon != null && (lat != 0 || lon != 0)) ? LatLng(lat, lon) : null,
       bearing: double.tryParse('${j['bearing']}'),
+      aimed: DateTime.tryParse('${j['aimedArrival']}')?.toLocal(),
     );
   }
 
+  /// Metres from "1033" (the API since late 2026), "1367 m" or "1,4 km".
   static int? _parseDistance(Object? v) {
-    final m = RegExp(r'([\d.,]+)\s*(km|m)', caseSensitive: false)
+    final m = RegExp(r'^\s*([\d.,]+)\s*(km|m)?\s*$', caseSensitive: false)
         .firstMatch('${v ?? ''}');
     if (m == null) return null;
     final value = double.tryParse(m.group(1)!.replaceAll(',', '.'));
     if (value == null) return null;
-    return (m.group(2)!.toLowerCase() == 'km' ? value * 1000 : value).round();
+    return (m.group(2)?.toLowerCase() == 'km' ? value * 1000 : value).round();
   }
 
   /// Parses ISO-8601 durations such as "PT3M", "-PT2M" or "PT1M30S".

@@ -1,3 +1,16 @@
+/// Lower-cases and strips Spanish accents so "jose" finds "José".
+String foldText(String s) {
+  const from = 'áàäâéèëêíìïîóòöôúùüûñç';
+  const to = 'aaaaeeeeiiiioooouuuunc';
+  final lower = s.toLowerCase();
+  final out = StringBuffer();
+  for (final ch in lower.split('')) {
+    final i = from.indexOf(ch);
+    out.write(i >= 0 ? to[i] : ch);
+  }
+  return out.toString();
+}
+
 String formatDistance(num meters) {
   if (meters < 1000) return '${meters.round()} m';
   return '${(meters / 1000).toStringAsFixed(1)} km';

@@ -199,7 +199,14 @@ class _FavoriteCard extends StatelessWidget {
 
     Widget body;
     if (arrivals != null) {
-      body = LineArrivalsList(arrivals: arrivals!, servedLines: regularLines, now: DateTime.now());
+      final app = AppScope.of(context);
+      body = LineArrivalsList(
+        // Live buses, plus timetabled ones the live feed doesn't list.
+        arrivals: app.withSchedule(stopRef, arrivals!),
+        servedLines: regularLines,
+        now: DateTime.now(),
+        horizon: app.lookAhead,
+      );
     } else if (error != null) {
       body = Text('$error', style: TextStyle(color: theme.colorScheme.error));
     } else {

@@ -98,7 +98,7 @@ class BusFollowService : Service() {
     }
 
     private sealed interface Result {
-        data class Found(val expected: Long, val distance: Int?) : Result
+        data class Found(val expected: Long, val distance: Int?, val destination: String = "") : Result
         object Missing : Result
         object Failed : Result
     }
@@ -189,7 +189,7 @@ class BusFollowService : Service() {
                 val list = arrivals[f.stopRef to f.lineRef]
                 f.key to when {
                     list == null -> Result.Failed
-                    else -> list[f.vehicleId] ?: Result.Missing
+                    else -> pick(list[f.vehicleId], f.destination) ?: Result.Missing
                 }
             }
             main.post {
@@ -401,7 +401,7 @@ class BusFollowService : Service() {
      * Upcoming buses at [stop] on [line] by vehicle id, or null when the
      * request failed.
      */
-    private fun fetchArrivals(stop: String, line: String): Map<String, Result.Found>? = try {
+    private fun fetchArrivals(stop: String, line: String): Map<String, List<Result.Found>>? = try {
         val url = URL("https://salamancadetransportes.com/api/siri/arrivals?stop=$stop&line=$line")
         val conn = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
@@ -423,9 +423,10 @@ class BusFollowService : Service() {
         null
     }
 
-    private fun parseArrivals(body: String): Map<String, Result.Found> {
+    /** Each listed bus's entries (a bus can be listed twice, see [pick]). */
+    private fun parseArrivals(body: String): Map<String, List<Result.Found>> {
         val data = JSONObject(body).optJSONArray("data") ?: return emptyMap()
-        val out = HashMap<String, Result.Found>()
+        val out = HashMap<String, MutableList<Result.Found>>()
         for (i in 0 until data.length()) {
             val a = data.optJSONObject(i) ?: continue
             val vehicle = a.optString("vehicleId").takeIf { it.isNotEmpty() } ?: continue
@@ -434,18 +435,30 @@ class BusFollowService : Service() {
             } catch (e: Exception) {
                 continue
             }
-            // Keep the soonest if a bus is listed twice (e.g. a circular line).
-            val existing = out[vehicle]
-            if (existing == null || expected < existing.expected) {
-                out[vehicle] = Result.Found(expected, parseDistance(a.optString("distance")))
-            }
+            out.getOrPut(vehicle) { mutableListOf() } +=
+                Result.Found(expected, parseDistance(a.optString("distance")), destinationOf(a.optString("directionName")))
         }
         return out
     }
 
-    /** "1367 m" or "1,4 km" to metres. */
+    /**
+     * The entry for the bus being followed. At a terminus the same bus is
+     * listed arriving and then leaving the other way, so match its
+     * destination; otherwise take the soonest.
+     */
+    private fun pick(entries: List<Result.Found>?, destination: String): Result.Found? {
+        if (entries.isNullOrEmpty()) return null
+        val sameWay = entries.filter { it.destination.equals(destination, ignoreCase = true) }
+        return (sameWay.ifEmpty { entries }).minByOrNull { it.expected }
+    }
+
+    /** "Puente Ladrillo", or "Cementerio (295) > Puente Ladrillo (309)" as the API used to say. */
+    private fun destinationOf(directionName: String) =
+        directionName.substringAfterLast('>').trim().replace(Regex("""\s*\(\d+\)\s*$"""), "")
+
+    /** Metres from "1033" (the API since late 2026), "1367 m" or "1,4 km". */
     private fun parseDistance(text: String): Int? {
-        val m = Regex("""([\d.,]+)\s*(km|m)""", RegexOption.IGNORE_CASE).find(text) ?: return null
+        val m = Regex("""^\s*([\d.,]+)\s*(km|m)?\s*$""", RegexOption.IGNORE_CASE).find(text) ?: return null
         val value = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
         return (if (m.groupValues[2].equals("km", ignoreCase = true)) value * 1000 else value).roundToInt()
     }
