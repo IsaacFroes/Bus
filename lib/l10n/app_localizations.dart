@@ -1161,6 +1161,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'one just went by'**
   String get oneWentByNow;
+
+  /// No description provided for @updatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates'**
+  String get updatesTitle;
+
+  /// No description provided for @updateAutoCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates automatically'**
+  String get updateAutoCheck;
+
+  /// No description provided for @updateAutoCheckSub.
+  ///
+  /// In en, this message translates to:
+  /// **'At each start, on the app\'s GitHub page'**
+  String get updateAutoCheckSub;
+
+  /// No description provided for @updateCheckNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get updateCheckNow;
+
+  /// No description provided for @updateUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get updateUpToDate;
+
+  /// No description provided for @updateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is available'**
+  String updateAvailable(String version);
+
+  /// No description provided for @updateInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get updateInstall;
+
+  /// No description provided for @updateLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get updateLater;
+
+  /// No description provided for @updateChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for updates…'**
+  String get updateChecking;
+
+  /// No description provided for @updateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the update… {percent}%'**
+  String updateDownloading(int percent);
+
+  /// No description provided for @updateInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing the update…'**
+  String get updateInstalling;
+
+  /// No description provided for @updateCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check for updates'**
+  String get updateCheckFailed;
+
+  /// No description provided for @updateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The update didn\'t install. Try again.'**
+  String get updateFailed;
+
+  /// No description provided for @updateAllowInstalls.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow this app to install updates, then tap Update again.'**
+  String get updateAllowInstalls;
+
+  /// No description provided for @updatedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Buses de Salamanca was updated'**
+  String get updatedTitle;
+
+  /// No description provided for @updatedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Now on version {version}. Tap to open.'**
+  String updatedText(String version);
+
+  /// No description provided for @updatesChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'App updates'**
+  String get updatesChannel;
 }
 
 class _AppLocalizationsDelegate

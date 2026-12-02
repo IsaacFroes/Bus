@@ -13,14 +13,17 @@ import 'location.dart';
 import 'metro.dart';
 import 'models.dart';
 import 'schedule.dart';
+import 'updates.dart';
 
 /// App-wide state: the line/stop catalog and the user's favorite stops.
 class AppState extends ChangeNotifier {
-  AppState({BusApi? api, BusFollower? follower, DateTime Function()? clock})
+  AppState({BusApi? api, BusFollower? follower, AppUpdates? updates, DateTime Function()? clock})
       : api = api ?? BusApi(),
         follower = follower ?? BusFollower(),
+        updates = updates ?? AppUpdates(),
         clock = clock ?? DateTime.now {
     this.follower.addListener(notifyListeners);
+    this.updates.addListener(notifyListeners);
   }
 
   static const _kFavorites = 'favorites';
@@ -28,6 +31,8 @@ class AppState extends ChangeNotifier {
   static const _kNorthLocked = 'northLocked';
   static const _kLanguage = 'language';
   static const _kShowSchedule = 'showSchedule';
+  static const _kAutoUpdate = 'autoUpdate';
+  static const _kUpdateDismissed = 'updateDismissed';
 
   /// Languages the app speaks, besides following the phone ('system').
   static const languages = ['en', 'es', 'pt'];
@@ -82,6 +87,50 @@ class AppState extends ChangeNotifier {
     locale.value = value == 'system' ? null : Locale(value);
     _prefs?.setString(_kLanguage, value);
     notifyListeners();
+  }
+
+  /// New versions of the app (Android installs them itself).
+  final AppUpdates updates;
+
+  /// Whether to look for a new version at every start (Settings).
+  bool autoUpdate = true;
+
+  void setAutoUpdate(bool value) {
+    autoUpdate = value;
+    _prefs?.setBool(_kAutoUpdate, value);
+    notifyListeners();
+    if (value) checkForUpdates();
+  }
+
+  /// Looks for a new version, at start when [autoUpdate] is on.
+  Future<void> checkForUpdates() async {
+    if (updates.supported) await updates.check();
+  }
+
+  /// Hides the notice about [AppUpdates.latest] for a day.
+  void dismissUpdate() {
+    final version = updates.latest?.version;
+    if (version == null) return;
+    _prefs?.setString(_kUpdateDismissed, '$version|${clock().toIso8601String()}');
+    notifyListeners();
+  }
+
+  /// Whether to show the update notice above the tabs: while it installs,
+  /// and while a new version is available or failed to install (unless put
+  /// off for a day).
+  bool get showUpdateBanner {
+    switch (updates.status) {
+      case UpdateStatus.downloading || UpdateStatus.installing:
+        return true;
+      case UpdateStatus.available || UpdateStatus.failed:
+        final dismissed = (_prefs?.getString(_kUpdateDismissed) ?? '').split('|');
+        final when = dismissed.length == 2 ? DateTime.tryParse(dismissed[1]) : null;
+        return !(dismissed[0] == updates.latest?.version &&
+            when != null &&
+            clock().difference(when) < const Duration(days: 1));
+      default:
+        return false;
+    }
   }
 
   /// Whether stop lists add timetabled buses (Settings).
@@ -323,6 +372,7 @@ class AppState extends ChangeNotifier {
     language = _prefs!.getString(_kLanguage) ?? 'system';
     if (language != 'system') locale.value = Locale(language);
     showSchedule = _prefs!.getBool(_kShowSchedule) ?? true;
+    autoUpdate = _prefs!.getBool(_kAutoUpdate) ?? true;
     metroLines = MetroLine.parseAll(await rootBundle.loadString('assets/metro.json'));
     metroStops = MetroStopPlace.index(metroLines);
     _directions = CityDirection.parseAll(

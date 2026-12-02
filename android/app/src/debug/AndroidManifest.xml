@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Debug builds only: plain http to a local server, e.g. for testing app
+         updates (see UPDATES_FEED in lib/updates.dart). -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
@@ -16,13 +17,18 @@ class MainActivity : FlutterActivity() {
         /** Stop to open, set by a followed bus's notification. */
         const val EXTRA_OPEN_STOP = "openStop"
         private const val CHANNEL = "salamanca_bus/follow"
+        private const val UPDATE_CHANNEL = "salamanca_bus/update"
         private const val REQUEST_NOTIFICATIONS = 7
+        private const val REQUEST_UPDATE_NOTIFICATIONS = 8
     }
 
     private var channel: MethodChannel? = null
 
     /** A follow request waiting for the notification permission answer. */
     private var pendingFollow: Pair<Map<String, Any?>, MethodChannel.Result>? = null
+
+    /** An update waiting for the notification permission answer. */
+    private var pendingUpdate: Pair<Map<*, *>, MethodChannel.Result>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -55,10 +61,43 @@ class MainActivity : FlutterActivity() {
             }
         }
         BusFollowService.onChange = { ch.invokeMethod("changed", null) }
+
+        val updates = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATE_CHANNEL)
+        updates.setMethodCallHandler { call, result ->
+            when (call.method) {
+                // Answers "started", or "permission" after opening the screen
+                // where the user lets this app install updates.
+                "install" -> {
+                    val args = call.arguments as Map<*, *>
+                    if (!AppUpdater.canInstall(this)) {
+                        startActivity(
+                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+                        )
+                        result.success("permission")
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        // An update without confirmation closes the app; a
+                        // notification then says it was updated. Installs
+                        // whatever the answer.
+                        pendingUpdate?.let { (waiting, answer) -> startUpdate(waiting, answer) }
+                        pendingUpdate = args to result
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_UPDATE_NOTIFICATIONS)
+                    } else {
+                        startUpdate(args, result)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+        AppUpdater.onProgress = { updates.invokeMethod("progress", it) }
+        AppUpdater.onFailed = { updates.invokeMethod("failed", it) }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         BusFollowService.onChange = null
+        AppUpdater.onProgress = null
+        AppUpdater.onFailed = null
         channel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -66,6 +105,12 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(EXTRA_OPEN_STOP)?.let { channel?.invokeMethod("openStop", it) }
+    }
+
+    private fun startUpdate(args: Map<*, *>, result: MethodChannel.Result) {
+        val labels = (args["labels"] as? Map<*, *>)?.entries?.associate { "${it.key}" to "${it.value}" } ?: emptyMap()
+        AppUpdater.install(this, "${args["url"]}", (args["size"] as? Number)?.toLong() ?: 0L, labels)
+        result.success("started")
     }
 
     /** Answers "ok", "denied" (notifications not allowed) or "unsupported". */
@@ -95,6 +140,11 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_UPDATE_NOTIFICATIONS) {
+            pendingUpdate?.let { (args, result) -> startUpdate(args, result) }
+            pendingUpdate = null
+            return
+        }
         if (requestCode != REQUEST_NOTIFICATIONS) return
         val (args, result) = pendingFollow ?: return
         pendingFollow = null

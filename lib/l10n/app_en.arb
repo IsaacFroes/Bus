@@ -582,5 +582,43 @@
       }
     }
   },
-  "oneWentByNow": "one just went by"
+  "oneWentByNow": "one just went by",
+  "updatesTitle": "Updates",
+  "updateAutoCheck": "Check for updates automatically",
+  "updateAutoCheckSub": "At each start, on the app's GitHub page",
+  "updateCheckNow": "Check now",
+  "updateUpToDate": "Up to date",
+  "updateAvailable": "Version {version} is available",
+  "@updateAvailable": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateInstall": "Update",
+  "updateLater": "Later",
+  "updateChecking": "Checking for updates…",
+  "updateDownloading": "Downloading the update… {percent}%",
+  "@updateDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "updateInstalling": "Installing the update…",
+  "updateCheckFailed": "Couldn't check for updates",
+  "updateFailed": "The update didn't install. Try again.",
+  "updateAllowInstalls": "Allow this app to install updates, then tap Update again.",
+  "updatedTitle": "Buses de Salamanca was updated",
+  "updatedText": "Now on version {version}. Tap to open.",
+  "@updatedText": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updatesChannel": "App updates"
 }

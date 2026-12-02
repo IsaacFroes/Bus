@@ -17,6 +17,8 @@ targeting Android and Windows, with iOS planned.
 - **Settings**: language (English, Español, Português, or the phone's), timetable times on/off,
   export and import of favorites (as text to share or paste), and About (version, author, AI
   disclaimer, data sources, open-source licences).
+- **Updates** (Android): the app finds new versions on its GitHub releases and installs them
+  itself (see below).
 - **Follow a bus** (Android): hold an arrival on a stop page to keep it in the notification tray
   with its arrival time and distance, updated while the app is closed (see below).
 - Maps stay north-up by default; the compass button toggles rotation.
@@ -214,6 +216,71 @@ flutter test
 
 On Windows, Developer Mode must be on (Flutter plugins need symlinks).
 
+### Updates and releases
+
+New versions are published as GitHub releases of this repository, with the APK attached. At
+each start (unless turned off in Settings > Updates), the Android app asks GitHub's API for the
+latest release (`/repos/IsaacFroes/Bus/releases/latest`, no sign-in, so the repository must be
+public). If its tag (`v1.2.0`) is newer than the installed version, a strip above the tabs
+offers it: **Later** hides it for a day, **Update** installs it. Settings > Updates also has
+**Check now**.
+
+Updating ([lib/updates.dart](lib/updates.dart), [AppUpdater.kt](android/app/src/main/kotlin/com/isaac/salamanca_bus/AppUpdater.kt)):
+
+1. The first time, Android asks to let the app install apps ("Install unknown apps"), and on
+   Android 13+ to send notifications. After allowing, tap Update again.
+2. The APK downloads straight into an Android install session, with the progress in the strip.
+3. Android installs it. The first update asks to confirm ("Update this app?"), because the app
+   was first installed from a browser or file manager. After that the app is the one that
+   installed itself, so on Android 12+ later updates go through without asking. Google Play
+   Protect may still ask to scan a version it hasn't seen ("Install without scanning" skips it).
+4. The app closes while it's replaced, and a notification says it was updated, with the new
+   version.
+
+The new APK must be signed with the same key as the installed one, otherwise Android refuses it
+and the strip says the update didn't install. Windows and iPhone builds don't update
+themselves.
+
+**Release key.** `flutter build apk` signs with the release key when `android/key.properties`
+exists (not in git, nor is the keystore it names):
+
+```properties
+storeFile=C:/path/to/salamanca-bus-release.jks
+storePassword=...
+keyAlias=release
+keyPassword=...
+```
+
+Without it, builds are signed with the debug key and can't update an installed release. Keep a
+backup of the keystore and its password somewhere safe: if it's lost, no future version can
+update the installed app. Everyone would have to uninstall and install again, losing their
+favorites unless they export them first.
+
+**Publishing a release:**
+
+1. Raise `version:` in [pubspec.yaml](pubspec.yaml), both the version and the build number
+   (`1.2.0+3`). Android won't install a lower build number over a higher one.
+2. `flutter build apk`, then check the signature:
+   `apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk`.
+3. On GitHub, draft a new release tagged `v1.2.0`, attach the APK (any name ending in `.apk`,
+   e.g. `BusesDeSalamanca-1.2.0.apk`) and publish it. Drafts and pre-releases aren't offered.
+
+**Testing an update** without publishing: serve a JSON shaped like GitHub's answer plus the
+APKs, and point a debug build at it (debug builds allow plain `http`):
+
+```sh
+flutter run --dart-define=UPDATES_FEED=http://10.0.2.2:8765/latest.json
+```
+
+```json
+{"tag_name": "v1.2.0", "assets": [{"name": "app.apk", "size": 59017053,
+  "browser_download_url": "http://10.0.2.2:8765/app.apk"}]}
+```
+
+`10.0.2.2` is the PC as seen from the Android emulator. The APK served must have a higher
+version than the one running and be signed with the same (debug) key; build it with
+`flutter build apk --debug --build-name=1.2.0 --build-number=3`.
+
 ### Translations
 
 Texts live in [lib/l10n](lib/l10n): `app_en.arb` (the template), `app_es.arb` and `app_pt.arb`.
@@ -250,6 +317,7 @@ lib/
   api.dart          HTTP client for the endpoints above
   models.dart       lines, stops, arrivals, vehicles, routes
   app_state.dart    catalog cache, favorites, last known location
+  updates.dart      new versions from GitHub releases; installing them (Android)
   location.dart     device location
   metro.dart        metropolitan lines, timetable rules, holiday/school calendar
   screens/          favorites, nearby, lines, line detail, stop detail, live map, search

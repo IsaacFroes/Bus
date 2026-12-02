@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../i18n.dart';
+import '../widgets/update_banner.dart';
 import 'favorites_screen.dart';
 import 'lines_screen.dart';
 import 'map_screen.dart';
@@ -39,12 +40,14 @@ class _HomeShellState extends State<HomeShell> {
       const SettingsScreen(),
     ];
     final destinations = _destinations(context.t);
-    final body = IndexedStack(
-      index: _index,
-      children: [
-        // Hidden tabs stay alive but stop animating (e.g. moving buses).
-        for (final (i, tab) in tabs.indexed) TickerMode(enabled: i == _index, child: tab),
-      ],
+    final body = WithUpdateBanner(
+      child: IndexedStack(
+        index: _index,
+        children: [
+          // Hidden tabs stay alive but stop animating (e.g. moving buses).
+          for (final (i, tab) in tabs.indexed) TickerMode(enabled: i == _index, child: tab),
+        ],
+      ),
     );
 
     final wide = MediaQuery.sizeOf(context).width >= 720;

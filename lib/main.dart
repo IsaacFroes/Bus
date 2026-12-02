@@ -13,6 +13,7 @@ Future<void> main() async {
   final state = AppState();
   await state.loadLocal();
   state.refreshCatalog();
+  if (state.autoUpdate) state.checkForUpdates();
   runApp(SalamancaBusApp(state: state));
 
   // A followed bus's notification opens its stop, unless it's already showing.

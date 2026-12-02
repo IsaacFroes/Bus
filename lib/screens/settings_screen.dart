@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_state.dart';
 import '../format.dart';
 import '../i18n.dart';
+import '../updates.dart';
 import '../widgets/common.dart';
 
 /// Language, timetable times, favorites import/export, and about the app.
@@ -74,6 +75,18 @@ class SettingsScreen extends StatelessWidget {
               subtitle: Text(t.importFavoritesSub),
               onTap: () => _import(context),
             ),
+            if (app.updates.supported) ...[
+              const Divider(),
+              _Header(t.updatesTitle),
+              const _UpdateTile(),
+              SwitchListTile(
+                secondary: const Icon(Icons.autorenew),
+                title: Text(t.updateAutoCheck),
+                subtitle: Text(t.updateAutoCheckSub),
+                value: app.autoUpdate,
+                onChanged: app.setAutoUpdate,
+              ),
+            ],
             const Divider(),
             _Header(t.about),
             ListTile(
@@ -258,6 +271,45 @@ class _Paragraph extends StatelessWidget {
           ]),
         ),
       ]),
+    );
+  }
+}
+
+/// Where updates stand, with the button for the next step.
+class _UpdateTile extends StatelessWidget {
+  const _UpdateTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final updates = app.updates;
+    final t = context.t;
+    final check = TextButton(onPressed: app.checkForUpdates, child: Text(t.updateCheckNow));
+    final install = FilledButton(onPressed: () => updates.install(t), child: Text(t.updateInstall));
+    final (String title, Widget? action) = switch (updates.status) {
+      UpdateStatus.idle => (t.updatesTitle, check),
+      UpdateStatus.checking => (t.updateChecking, null),
+      UpdateStatus.upToDate => (t.updateUpToDate, check),
+      UpdateStatus.checkFailed => (t.updateCheckFailed, check),
+      UpdateStatus.available =>
+        (updates.needsPermission ? t.updateAllowInstalls : t.updateAvailable(updates.latest?.version ?? ''), install),
+      UpdateStatus.downloading => (t.updateDownloading((updates.progress * 100).round()), null),
+      UpdateStatus.installing => (t.updateInstalling, null),
+      UpdateStatus.failed => (t.updateFailed, install),
+    };
+    final installed = updates.installed;
+    return ListTile(
+      leading: const Icon(Icons.system_update),
+      title: Text(title),
+      subtitle: updates.status == UpdateStatus.downloading
+          ? Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: LinearProgressIndicator(value: updates.progress),
+            )
+          : installed == null
+              ? null
+              : Text(t.version(installed)),
+      trailing: action,
     );
   }
 }

@@ -176,5 +176,22 @@
   "passedAgo": "há {minutes} min",
   "passedJustNow": "Agora mesmo",
   "oneWentByAgo": "passou um há {minutes} min",
-  "oneWentByNow": "acabou de passar um"
+  "oneWentByNow": "acabou de passar um",
+  "updatesTitle": "Atualizações",
+  "updateAutoCheck": "Verificar atualizações automaticamente",
+  "updateAutoCheckSub": "Ao abrir o app, na página dele no GitHub",
+  "updateCheckNow": "Verificar agora",
+  "updateUpToDate": "Atualizado",
+  "updateAvailable": "A versão {version} está disponível",
+  "updateInstall": "Atualizar",
+  "updateLater": "Mais tarde",
+  "updateChecking": "Verificando atualizações…",
+  "updateDownloading": "Baixando a atualização… {percent}%",
+  "updateInstalling": "Instalando a atualização…",
+  "updateCheckFailed": "Não foi possível verificar atualizações",
+  "updateFailed": "A atualização não foi instalada. Tente de novo.",
+  "updateAllowInstalls": "Permita que este app instale atualizações e toque em Atualizar de novo.",
+  "updatedTitle": "O Buses de Salamanca foi atualizado",
+  "updatedText": "Agora na versão {version}. Toque para abrir.",
+  "updatesChannel": "Atualizações do app"
 }

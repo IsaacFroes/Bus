@@ -671,4 +671,62 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get oneWentByNow => 'acabou de passar um';
+
+  @override
+  String get updatesTitle => 'Atualizações';
+
+  @override
+  String get updateAutoCheck => 'Verificar atualizações automaticamente';
+
+  @override
+  String get updateAutoCheckSub => 'Ao abrir o app, na página dele no GitHub';
+
+  @override
+  String get updateCheckNow => 'Verificar agora';
+
+  @override
+  String get updateUpToDate => 'Atualizado';
+
+  @override
+  String updateAvailable(String version) {
+    return 'A versão $version está disponível';
+  }
+
+  @override
+  String get updateInstall => 'Atualizar';
+
+  @override
+  String get updateLater => 'Mais tarde';
+
+  @override
+  String get updateChecking => 'Verificando atualizações…';
+
+  @override
+  String updateDownloading(int percent) {
+    return 'Baixando a atualização… $percent%';
+  }
+
+  @override
+  String get updateInstalling => 'Instalando a atualização…';
+
+  @override
+  String get updateCheckFailed => 'Não foi possível verificar atualizações';
+
+  @override
+  String get updateFailed => 'A atualização não foi instalada. Tente de novo.';
+
+  @override
+  String get updateAllowInstalls =>
+      'Permita que este app instale atualizações e toque em Atualizar de novo.';
+
+  @override
+  String get updatedTitle => 'O Buses de Salamanca foi atualizado';
+
+  @override
+  String updatedText(String version) {
+    return 'Agora na versão $version. Toque para abrir.';
+  }
+
+  @override
+  String get updatesChannel => 'Atualizações do app';
 }
