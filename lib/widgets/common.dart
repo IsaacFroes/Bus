@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../app_state.dart';
+import '../i18n.dart';
 
 class MessageView extends StatelessWidget {
   const MessageView({
@@ -72,11 +73,12 @@ class ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.t;
     return MessageView(
       icon: Icons.cloud_off,
-      title: 'Could not load bus data',
-      message: '$error',
-      actions: [FilledButton.tonal(onPressed: onRetry, child: const Text('Retry'))],
+      title: t.couldNotLoad,
+      message: describeError(t, error),
+      actions: [FilledButton.tonal(onPressed: onRetry, child: Text(t.retry))],
     );
   }
 }
@@ -93,7 +95,7 @@ class CatalogGate extends StatelessWidget {
     if (app.stops.isNotEmpty) return child;
     if (app.loadingCatalog) return const Center(child: CircularProgressIndicator());
     return ErrorView(
-      error: app.catalogError ?? BusApiException('No stops available right now'),
+      error: app.catalogError ?? BusApiException(BusApiError.noStops),
       onRetry: app.refreshCatalog,
     );
   }
@@ -114,11 +116,11 @@ class ServerOutageNotice extends StatelessWidget {
         dense: true,
         leading: Icon(Icons.cloud_off, color: scheme.onErrorContainer),
         title: Text(
-          "The bus server isn't sending live data right now",
+          context.t.outageTitle,
           style: TextStyle(color: scheme.onErrorContainer, fontWeight: FontWeight.w600),
         ),
         subtitle: Text(
-          'Lines, stops and timetables still work. Arrival times come back when the server does.',
+          context.t.outageBody,
           style: TextStyle(color: scheme.onErrorContainer),
         ),
       ),
@@ -136,7 +138,7 @@ class FavoriteButton extends StatelessWidget {
     final app = AppScope.of(context);
     final fav = app.isFavorite(stopRef);
     return IconButton(
-      tooltip: fav ? 'Remove from favorites' : 'Add to favorites',
+      tooltip: fav ? context.t.removeFavorite : context.t.addFavorite,
       icon: Icon(fav ? Icons.star_rounded : Icons.star_outline_rounded,
           color: fav ? Colors.amber.shade600 : null),
       onPressed: () => app.toggleFavorite(stopRef),

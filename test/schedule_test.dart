@@ -52,7 +52,7 @@ void main() {
     expect(s.at('b', DateTime(2026, 12, 3, 6), DateTime(2026, 12, 3, 9)), isEmpty);
   });
 
-  test('a live bus replaces its scheduled trip; untracked ones stay', () {
+  test('a live bus replaces its scheduled trip; later untracked ones stay', () {
     final scheduled = [
       for (final m in [10, 20, 30, 40, 50])
         Arrival(
@@ -65,13 +65,65 @@ void main() {
           scheduled: true,
         ),
     ];
-    // The 07:20 trip is live (running a minute late); 07:10 isn't tracked.
-    final merged = mergeSchedule([live('4', DateTime(2026, 12, 1, 7, 20))], scheduled);
+    // The 07:20 trip is live (running a minute late), so the untracked 07:10
+    // one, which would be ahead of it, has passed; later ones are to come.
+    final merged = mergeSchedule([live('4', DateTime(2026, 12, 1, 7, 20))], scheduled, now: DateTime(2026, 12, 1, 7, 5));
     expect(merged.map((a) => (a.expected.minute, a.scheduled)), [
-      (10, true),
       (21, false),
-      (30, true), // the cap of 2 scheduled per direction ("Gran Via" = "Gran Vía")
+      (30, true),
+      (40, true), // the cap of 2 scheduled per direction ("Gran Via" = "Gran Vía")
     ]);
+  });
+
+  test('a bus that has passed does not come back as a scheduled one', () {
+    Arrival scheduledAt(int m) => Arrival(
+          lineRef: '10',
+          lineName: '',
+          expected: DateTime(2026, 12, 1, 7, m),
+          aimed: DateTime(2026, 12, 1, 7, m),
+          vehicleId: '',
+          directionName: 'Puente Ladrillo',
+          scheduled: true,
+        );
+    // The 07:40 trip went by early and left the live list; the 08:00 one is
+    // live, so the 07:40 one can't still be on its way.
+    final next = Arrival(
+      lineRef: '10',
+      lineName: '',
+      expected: DateTime(2026, 12, 1, 7, 58),
+      aimed: DateTime(2026, 12, 1, 8),
+      vehicleId: '9',
+      directionName: 'Puente Ladrillo',
+    );
+    final at = DateTime(2026, 12, 1, 7, 35);
+    expect(mergeSchedule([next], [scheduledAt(40)], now: at), [next]);
+    // With no later bus live, having seen the 07:40 one live is enough.
+    final passed = live('10', DateTime(2026, 12, 1, 7, 40), to: 'Puente Ladrillo');
+    expect(mergeSchedule([], [scheduledAt(40), scheduledAt(50)], seen: [passed], now: at).map((a) => a.expected.minute),
+        [50]);
+  });
+
+  test('a scheduled bus more than 10 minutes away is never taken as passed', () {
+    final scheduled = Arrival(
+      lineRef: '10',
+      lineName: '',
+      expected: DateTime(2026, 12, 1, 7, 40),
+      aimed: DateTime(2026, 12, 1, 7, 40),
+      vehicleId: '',
+      directionName: 'Puente Ladrillo',
+      scheduled: true,
+    );
+    final next = live('10', DateTime(2026, 12, 1, 8), to: 'Puente Ladrillo');
+    final lost = live('10', DateTime(2026, 12, 1, 7, 40), to: 'Puente Ladrillo');
+    // At 07:20 the 07:40 bus can't have gone by yet, even with the 08:00 one
+    // live, or after the live feed listed it once and then lost it.
+    final early = DateTime(2026, 12, 1, 7, 20);
+    expect(mergeSchedule([next], [scheduled], now: early), [scheduled, next]);
+    expect(mergeSchedule([], [scheduled], seen: [lost], now: early), [scheduled]);
+    // From 07:30 it may have: buses run up to 10 minutes early.
+    final later = DateTime(2026, 12, 1, 7, 30);
+    expect(mergeSchedule([next], [scheduled], now: later), [next]);
+    expect(mergeSchedule([], [scheduled], seen: [lost], now: later), isEmpty);
   });
 
   test('a scheduled bus behind a late live one runs late too', () {

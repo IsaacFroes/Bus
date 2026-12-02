@@ -1,11 +1,15 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:salamanca_bus/follow.dart';
+import 'package:salamanca_bus/l10n/app_localizations.dart';
 import 'package:salamanca_bus/models.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  final en = lookupAppLocalizations(const Locale('en'));
   const channel = MethodChannel('salamanca_bus/follow');
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -55,7 +59,7 @@ void main() {
 
   test('following sends the bus and the stop, and marks the bus followed', () async {
     final follower = BusFollower(supported: true);
-    expect(await follower.follow(stop, arrival), FollowResult.following);
+    expect(await follower.follow(stop, arrival, en), FollowResult.following);
 
     final args = calls.firstWhere((c) => c.method == 'follow').arguments as Map;
     expect(args['stopRef'], '101');
@@ -66,6 +70,9 @@ void main() {
     expect(args['expected'], arrival.expected.millisecondsSinceEpoch);
     expect(args['distance'], 1367);
     expect(args['color'], isA<int>());
+    // The notification's texts, with markers for the service to fill in.
+    expect((args['labels'] as Map)['inMin'], 'in §1 min');
+    expect((args['labels'] as Map)['reached'], 'Bus §1 has reached §2');
     expect(follower.isFollowing('101', '158'), isTrue);
 
     await follower.unfollow('101', '158');
@@ -75,7 +82,7 @@ void main() {
   test('reports denied notifications', () async {
     followAnswer = 'denied';
     final follower = BusFollower(supported: true);
-    expect(await follower.follow(stop, arrival), FollowResult.notificationsDenied);
+    expect(await follower.follow(stop, arrival, en), FollowResult.notificationsDenied);
     expect(follower.isFollowing('101', '158'), isFalse);
   });
 
@@ -103,7 +110,7 @@ void main() {
 
   test('does nothing off Android', () async {
     final follower = BusFollower(supported: false);
-    expect(await follower.follow(stop, arrival), FollowResult.unsupported);
+    expect(await follower.follow(stop, arrival, en), FollowResult.unsupported);
     expect(calls, isEmpty);
   });
 }

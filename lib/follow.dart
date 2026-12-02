@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'l10n/app_localizations.dart';
 import 'models.dart';
 import 'widgets/line_badge.dart';
 
@@ -36,9 +37,10 @@ class BusFollower extends ChangeNotifier {
 
   bool isFollowing(String stopRef, String vehicleId) => _followed.contains(keyOf(stopRef, vehicleId));
 
-  Future<FollowResult> follow(BusStop stop, Arrival arrival) async {
+  Future<FollowResult> follow(BusStop stop, Arrival arrival, AppLocalizations t) async {
     if (!supported) return FollowResult.unsupported;
     final result = await _channel.invokeMethod<String>('follow', {
+      'labels': notificationLabels(t),
       'stopRef': stop.ref,
       'stopName': stop.name,
       'lineRef': arrival.lineRef,
@@ -60,6 +62,33 @@ class BusFollower extends ChangeNotifier {
     if (!supported) return;
     await _channel.invokeMethod<void>('unfollow', keyOf(stopRef, vehicleId));
     await sync();
+  }
+
+  /// The notification's texts in the app's language, for BusFollowService:
+  /// "§1", "§2" stand for the values it fills in.
+  static Map<String, String> notificationLabels(AppLocalizations t) {
+    const n = 987654; // a number no text contains, swapped for the marker
+    String number(String s) => s.replaceAll('$n', '§1');
+    return {
+      'atStop': t.atTheStop,
+      'arriving': t.etaArriving,
+      'atTime': t.etaAt('§1'),
+      'inMin': number(t.etaIn(n)),
+      'chipNow': t.notifChipNow,
+      'chipMin': number(t.minutesSpan(n)),
+      'away': t.away('§1'),
+      'due': t.notifDue('§1'),
+      'noUpdate': t.notifNoUpdate('§1'),
+      'stopFollowing': t.notifStopFollowing,
+      'reached': t.notifReached('§1', '§2'),
+      'headingTo': t.notifHeadingTo('§1'),
+      'lost': t.notifLost('§1'),
+      'lostText': t.notifLostText('§1'),
+      'tooLong': t.stoppedFollowing('§1'),
+      'tooLongText': t.notifTooLongText,
+      'channel': t.notifChannel,
+      'channelDesc': t.notifChannelDesc,
+    };
   }
 
   /// Opens the app's notification settings (after notifications were denied).

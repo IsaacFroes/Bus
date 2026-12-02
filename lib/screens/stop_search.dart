@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../location.dart';
 import '../format.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 import '../widgets/line_badge.dart';
@@ -14,11 +15,11 @@ class StopSearchButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      tooltip: 'Search stops',
+      tooltip: context.t.searchStops,
       icon: const Icon(Icons.search),
       onPressed: () => showSearch<void>(
         context: context,
-        delegate: StopSearchDelegate(AppScope.of(context, listen: false)),
+        delegate: StopSearchDelegate(AppScope.of(context, listen: false), hint: context.t.searchHint),
       ),
     );
   }
@@ -26,7 +27,7 @@ class StopSearchButton extends StatelessWidget {
 
 /// Search stops by street name or stop number.
 class StopSearchDelegate extends SearchDelegate<void> {
-  StopSearchDelegate(this.app) : super(searchFieldLabel: 'Stop name or number');
+  StopSearchDelegate(this.app, {required String hint}) : super(searchFieldLabel: hint);
 
   final AppState app;
 
@@ -65,11 +66,11 @@ class StopSearchDelegate extends SearchDelegate<void> {
   @override
   Widget buildSuggestions(BuildContext context) {
     if (query.trim().isEmpty) {
-      return const MessageView(icon: Icons.search, title: 'Type a street name or a stop number');
+      return MessageView(icon: Icons.search, title: context.t.searchEmpty);
     }
     final results = _results();
     if (results.isEmpty) {
-      return MessageView(icon: Icons.search_off, title: 'No stops match "$query"');
+      return MessageView(icon: Icons.search_off, title: context.t.searchNoMatch(query));
     }
     final here = app.userLocation;
     return ListView.builder(

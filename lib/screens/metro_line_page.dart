@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../app_state.dart';
 import '../format.dart';
+import '../i18n.dart';
 import '../metro.dart';
 import '../widgets/bus_map.dart';
 import '../widgets/line_badge.dart';
@@ -18,9 +19,6 @@ void openMetroLine(BuildContext context, MetroLine line, {MetroDirection? direct
   );
 }
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-String _formatDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
 /// A metropolitan line: route, stops and the published timetable.
 class MetroLinePage extends StatefulWidget {
@@ -158,6 +156,8 @@ class _MetroLinePageState extends State<MetroLinePage> {
         .where(_dir.markers.containsKey)
         .toList();
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final t = context.t;
+    String place(String terminus) => terminus.split(' (').first;
 
     return ListView(
       controller: _scroll,
@@ -168,7 +168,7 @@ class _MetroLinePageState extends State<MetroLinePage> {
           SegmentedButton<MetroDirection>(
             showSelectedIcon: false,
             segments: [
-              for (final d in line.directions) ButtonSegment(value: d, label: Text('From ${d.from.split(' (').first}')),
+              for (final d in line.directions) ButtonSegment(value: d, label: Text(t.fromPlace(place(d.from)))),
             ],
             selected: {_dir},
             onSelectionChanged: (s) => _setDirection(s.first),
@@ -178,13 +178,13 @@ class _MetroLinePageState extends State<MetroLinePage> {
           children: [
             Expanded(
               child: Text(
-                stop == null ? 'Next departures from ${_dir.from}' : 'Estimated arrivals at ${stop.name}',
+                stop == null ? t.nextDeparturesFrom(_dir.from) : t.estimatedArrivalsAt(stop.name),
                 style: theme.textTheme.titleSmall,
               ),
             ),
             if (stop != null)
               IconButton(
-                tooltip: 'Show departures from ${_dir.from}',
+                tooltip: t.showDeparturesFrom(_dir.from),
                 visualDensity: VisualDensity.compact,
                 onPressed: () => setState(() => _stop = null),
                 icon: const Icon(Icons.close, size: 20),
@@ -193,7 +193,7 @@ class _MetroLinePageState extends State<MetroLinePage> {
         ),
         const SizedBox(height: 8),
         if (upcoming.isEmpty)
-          Text('No departures in the next week', style: muted)
+          Text(t.noDeparturesWeek, style: muted)
         else
           Wrap(
             spacing: 8,
@@ -205,14 +205,11 @@ class _MetroLinePageState extends State<MetroLinePage> {
           ),
         const SizedBox(height: 4),
         Text(
-          stop == null
-              ? 'Timetabled departures; this line has no live tracking. Tap a stop for estimated arrival times there.'
-              : 'Estimated from the timetable and the distance along the route, at an average bus speed. '
-                    'Traffic and stop variants can change it.',
+          stop == null ? t.metroTimetableNote : t.metroEstimateNote,
           style: muted,
         ),
         const SizedBox(height: 20),
-        Text('Timetable · departures from ${_dir.from.split(' (').first}', style: theme.textTheme.titleSmall),
+        Text(t.timetableDeparturesFrom(place(_dir.from)), style: theme.textTheme.titleSmall),
         const SizedBox(height: 8),
         Wrap(
           spacing: 6,
@@ -221,7 +218,7 @@ class _MetroLinePageState extends State<MetroLinePage> {
             for (final day in ServiceDay.values)
               if (_dir.timetable.containsKey(day))
                 ChoiceChip(
-                  label: Text(day == todayColumn ? '${day.label} (today)' : day.label),
+                  label: Text(day == todayColumn ? t.dayToday(day.label(t)) : day.label(t)),
                   selected: day == viewDay,
                   onSelected: (_) => setState(() => _viewDay = day == todayColumn ? null : day),
                 ),
@@ -230,12 +227,12 @@ class _MetroLinePageState extends State<MetroLinePage> {
         if (todayColumn == null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text('No service today.', style: muted),
+            child: Text(t.noServiceToday, style: muted),
           ),
         if (todayColumn == ServiceDay.weekdaySchool || todayColumn == ServiceDay.weekdayNoSchool)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('School days are estimated from the usual Castilla y León school calendar.', style: muted),
+            child: Text(t.schoolDaysNote, style: muted),
           ),
         const SizedBox(height: 12),
         if (viewDay != null)
@@ -254,7 +251,7 @@ class _MetroLinePageState extends State<MetroLinePage> {
             ),
         ],
         const SizedBox(height: 20),
-        Text('Stops', style: theme.textTheme.titleSmall),
+        Text(t.stopsHeader, style: theme.textTheme.titleSmall),
         const SizedBox(height: 4),
         for (final (i, s) in _dir.stops.indexed)
           _MetroStopTile(
@@ -267,10 +264,10 @@ class _MetroLinePageState extends State<MetroLinePage> {
           ),
         const SizedBox(height: 20),
         Text(
-          'Timetable from ${line.operator}'
-          '${line.published == null ? '' : ', published ${_formatDate(line.published!)}'}.'
-          ' Check ${line.source.replaceFirst('https://', '')} for changes.'
-          ' Stop locations © OpenStreetMap contributors.',
+          '${t.timetableFrom(line.operator)}'
+          '${line.published == null ? '' : t.publishedOn(formatDate(t, line.published!))}.'
+          '${t.checkSourceForChanges(line.source.replaceFirst('https://', ''))}'
+          '${t.stopLocationsOsm}',
           style: muted,
         ),
       ],
@@ -299,7 +296,8 @@ class _UpcomingChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final mins = departure.time.difference(now).inMinutes;
-    final when = mins < 60 ? (mins <= 0 ? 'now' : 'in $mins min') : formatDay(departure.time, now);
+    final t = context.t;
+    final when = mins < 60 ? (mins <= 0 ? t.etaNow : t.etaIn(mins)) : formatDay(t, departure.time, now);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -335,7 +333,7 @@ class _TimetableGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (departures.isEmpty) {
-      return Text('No departures', style: theme.textTheme.bodyMedium);
+      return Text(context.t.noDepartures, style: theme.textTheme.bodyMedium);
     }
     final nowMinutes = now == null ? null : now!.hour * 60 + now!.minute;
     return Wrap(
@@ -429,7 +427,7 @@ class _MetroStopTile extends StatelessWidget {
                       if (stop.note != null) Text(stop.note!, style: theme.textTheme.bodySmall),
                       if (stop.position == null)
                         Text(
-                          'Location not on the map',
+                          context.t.locationNotOnMap,
                           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
                         ),
                     ],
@@ -446,7 +444,7 @@ class _MetroStopTile extends StatelessWidget {
                   style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                   onPressed: () => openStop(context, cityStop.ref),
                   icon: const Icon(Icons.sensors, size: 18),
-                  label: const Text('Live'),
+                  label: Text(context.t.live),
                 ),
             ],
           ),
@@ -474,21 +472,23 @@ class MetroStopSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(place.name, style: theme.textTheme.titleMedium),
-            Text('Metropolitan stop · estimated from the timetable', style: theme.textTheme.bodySmall),
+            Text(context.t.metroStopEstimated, style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
             for (final (line, dir, stop) in place.served)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: LineBadge(line.ref, color: line.color),
-                title: Text('To ${dir.to}'),
+                title: Text(context.t.toDestination(dir.to)),
                 subtitle: Text(() {
+                  final t = context.t;
                   final next = dir.upcoming(now, count: 3, at: stop);
-                  if (next.isEmpty) return 'No buses soon';
+                  if (next.isEmpty) return t.noBusesSoon;
                   final first = next.first.time.difference(now).inMinutes;
+                  final firstTime = formatDayClock(t, next.first.time, now);
                   return [
-                    '≈ ${formatDayClock(next.first.time, now)}${first < 60 ? ' (in $first min)' : ''}',
-                    for (final n in next.skip(1)) formatDayClock(n.time, now),
-                  ].join(', then ');
+                    first < 60 ? t.approxAtIn(firstTime, first) : t.approxAt(firstTime),
+                    for (final n in next.skip(1)) formatDayClock(t, n.time, now),
+                  ].join(t.thenJoin);
                 }()),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
@@ -518,13 +518,13 @@ class MetroLinesSection extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
           child: Text(
-            'Metropolitan lines',
+            context.t.metroLines,
             style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary),
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
-          child: Text('Timetables only, no live times', style: theme.textTheme.bodySmall),
+          child: Text(context.t.timetablesOnly, style: theme.textTheme.bodySmall),
         ),
         for (final l in lines)
           ListTile(
@@ -542,9 +542,10 @@ class MetroLinesSection extends StatelessWidget {
             subtitle: Text(() {
               final now = DateTime.now();
               final next = l.directions.first.upcoming(now, count: 1);
+              final t = context.t;
               return next.isEmpty
-                  ? 'Avanza · no departures soon'
-                  : 'Avanza · next from ${l.directions.first.from.split(' (').first} ${formatDayClock(next.first.time, now)}';
+                  ? t.avanzaNoSoon
+                  : t.avanzaNext(l.directions.first.from.split(' (').first, formatDayClock(t, next.first.time, now));
             }()),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => openMetroLine(context, l),

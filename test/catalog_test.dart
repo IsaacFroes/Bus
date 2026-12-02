@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:salamanca_bus/api.dart';
 import 'package:salamanca_bus/app_state.dart';
+import 'package:salamanca_bus/l10n/app_localizations.dart';
 import 'package:salamanca_bus/widgets/common.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -77,7 +78,11 @@ void main() {
     await tester.runAsync(state.refreshCatalog);
     await tester.pumpWidget(AppScope(
       state: state,
-      child: const MaterialApp(home: Scaffold(body: CatalogGate(child: Text('content')))),
+      child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: CatalogGate(child: Text('content'))),
+      ),
     ));
 
     expect(find.byType(CircularProgressIndicator), findsNothing);

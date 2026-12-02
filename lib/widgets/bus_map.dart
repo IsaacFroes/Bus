@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import 'line_badge.dart';
 
 /// Plaza Mayor, used as the default map centre.
@@ -68,7 +69,7 @@ class BusMap extends StatelessWidget {
         ),
         ...children,
         const _NorthButton(),
-        const SimpleAttributionWidget(source: Text('OpenStreetMap contributors')),
+        SimpleAttributionWidget(source: Text(context.t.osmContributors)),
       ],
     );
   }
@@ -92,7 +93,7 @@ class _NorthButton extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(10 + safe.left, 10, 10, 10 + safe.bottom),
         child: Tooltip(
-          message: locked ? 'North locked · tap to allow rotating' : 'Turn north up and lock',
+          message: locked ? context.t.northLocked : context.t.northLock,
           child: Material(
             color: locked ? scheme.primaryContainer : scheme.surfaceContainerHigh,
             shape: const CircleBorder(),

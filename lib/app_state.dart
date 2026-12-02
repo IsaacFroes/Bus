@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'l10n/app_localizations.dart';
 import 'bus_tracker.dart';
 import 'follow.dart';
 import 'location.dart';
@@ -24,6 +25,11 @@ class AppState extends ChangeNotifier {
   static const _kFavorites = 'favorites';
   static const _kCatalog = 'catalog';
   static const _kNorthLocked = 'northLocked';
+  static const _kLanguage = 'language';
+  static const _kShowSchedule = 'showSchedule';
+
+  /// Languages the app speaks, besides following the phone ('system').
+  static const languages = ['en', 'es', 'pt'];
 
   final BusApi api;
   SharedPreferences? _prefs;
@@ -63,6 +69,29 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 'system' to follow the phone, or one of [languages].
+  String language = 'system';
+
+  /// The chosen language, or null to follow the phone; the app root listens
+  /// to just this.
+  final locale = ValueNotifier<Locale?>(null);
+
+  void setLanguage(String value) {
+    language = value;
+    locale.value = value == 'system' ? null : Locale(value);
+    _prefs?.setString(_kLanguage, value);
+    notifyListeners();
+  }
+
+  /// Whether stop lists add timetabled buses (Settings).
+  bool showSchedule = true;
+
+  void setShowSchedule(bool value) {
+    showSchedule = value;
+    _prefs?.setBool(_kShowSchedule, value);
+    notifyListeners();
+  }
+
   /// The city buses' official timetable, bundled with the app; null if it's
   /// missing or unreadable.
   BusSchedule? schedule;
@@ -70,23 +99,32 @@ class AppState extends ChangeNotifier {
   /// How far ahead scheduled times are added to a stop's live arrivals.
   static const scheduleWindow = Duration(minutes: 90);
 
-  bool get hasScheduleToday => schedule?.covers(DateTime.now()) ?? false;
+  bool get hasScheduleToday => showSchedule && (schedule?.covers(DateTime.now()) ?? false);
 
-  /// How far ahead a stop's list reaches, e.g. "90 min".
-  String get lookAhead => hasScheduleToday ? '${scheduleWindow.inMinutes} min' : BusApi.arrivalsHorizon;
+  /// Live buses seen at each stop lately, so a trip that has passed doesn't
+  /// come back as a scheduled one once it drops out of the live list.
+  final Map<String, Map<String, (Arrival, DateTime)>> _seenLive = {};
+
+  /// How far ahead a stop's list reaches, in minutes.
+  int get lookAheadMinutes => hasScheduleToday ? scheduleWindow.inMinutes : BusApi.arrivalsHorizonMinutes;
 
   /// [live] arrivals at [stopRef] (optionally only [line]'s) plus timetabled
   /// buses that aren't live: further ahead than the live feed reaches, or not
   /// tracked yet. During a server outage these are all there is.
   List<Arrival> withSchedule(String stopRef, List<Arrival> live, {String? line}) {
     final timetable = schedule;
-    if (timetable == null) return live;
+    if (timetable == null || !showSchedule) return live;
     final now = DateTime.now();
+    final seen = _seenLive.putIfAbsent(stopRef, () => {});
+    seen.removeWhere((_, entry) => now.difference(entry.$2) > const Duration(hours: 3));
+    for (final a in live) {
+      if (a.aimed != null) seen['${a.lineRef}|${a.aimed}'] = (a, now);
+    }
     final scheduled = [
       for (final a in timetable.at(stopRef, now, now.add(scheduleWindow)))
         if (line == null || a.lineRef == line) a,
     ];
-    return mergeSchedule(live, scheduled);
+    return mergeSchedule(live, scheduled, seen: [for (final e in seen.values) e.$1], now: now);
   }
 
   /// Metropolitan lines (scheduled only), bundled with the app.
@@ -140,6 +178,9 @@ class AppState extends ChangeNotifier {
     _prefs = await SharedPreferences.getInstance();
     _favorites = _prefs!.getStringList(_kFavorites) ?? [];
     northLocked = _prefs!.getBool(_kNorthLocked) ?? true;
+    language = _prefs!.getString(_kLanguage) ?? 'system';
+    if (language != 'system') locale.value = Locale(language);
+    showSchedule = _prefs!.getBool(_kShowSchedule) ?? true;
     metroLines = MetroLine.parseAll(await rootBundle.loadString('assets/metro.json'));
     metroStops = MetroStopPlace.index(metroLines);
     _directions = CityDirection.parseAll(
@@ -194,7 +235,7 @@ class AppState extends ChangeNotifier {
         // An outage on the server's side, not a city without buses: keep the
         // catalog we have rather than replacing it with nothing.
         serverEmpty = true;
-        if (stops.isEmpty) catalogError = BusApiException('The bus server is sending no data right now');
+        if (stops.isEmpty) catalogError = BusApiException(BusApiError.noData);
       } else {
         serverEmpty = false;
         _setCatalog(newLines, newStops);
@@ -243,6 +284,25 @@ class AppState extends ChangeNotifier {
   /// [newIndex] is the position after removing the item at [oldIndex].
   void reorderFavorite(int oldIndex, int newIndex) {
     _favorites.insert(newIndex, _favorites.removeAt(oldIndex));
+    _saveFavorites();
+  }
+
+  /// Favorites as text to share, e.g. "Buses de Salamanca favorites: 39, 101".
+  String exportFavorites(AppLocalizations t) => t.favoritesExportText(_favorites.join(', '));
+
+  /// The known stop numbers in [text], in order and without repeats; reads
+  /// what [exportFavorites] writes, or any list of numbers.
+  List<String> parseFavorites(String text) => {
+        for (final m in RegExp(r'\d+').allMatches(text))
+          if (_stopsByRef.containsKey(m[0])) m[0]!,
+      }.toList();
+
+  /// Adds [refs] after the current favorites, or replaces them.
+  void importFavorites(List<String> refs, {required bool replace}) {
+    if (replace) _favorites.clear();
+    for (final ref in refs) {
+      if (!_favorites.contains(ref)) _favorites.add(ref);
+    }
     _saveFavorites();
   }
 

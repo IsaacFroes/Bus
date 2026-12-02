@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../app_state.dart';
 import '../format.dart';
+import '../i18n.dart';
 import '../location.dart';
 import '../models.dart';
 import '../widgets/arrivals.dart';
@@ -85,8 +87,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutoRefresh {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text('Removed ${app.stop(ref)?.name ?? 'stop $ref'}'),
-        action: SnackBarAction(label: 'Undo', onPressed: () => app.insertFavorite(index, ref)),
+        content: Text(context.t.removedStop(app.stop(ref)?.name ?? context.t.stopNumber(ref))),
+        action: SnackBarAction(label: context.t.undo, onPressed: () => app.insertFavorite(index, ref)),
         // Messages with an action stay until dismissed unless told otherwise.
         persist: false,
       ));
@@ -97,14 +99,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutoRefresh {
     final app = AppScope.of(context);
     final refs = app.favoriteRefs;
     final theme = Theme.of(context);
+    final t = context.t;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Favorites'),
+        title: Text(t.tabFavorites),
         actions: [
           const StopSearchButton(),
           if (refs.isNotEmpty)
-            IconButton(tooltip: 'Refresh', onPressed: _loading ? null : refresh, icon: const Icon(Icons.refresh)),
+            IconButton(tooltip: t.refresh, onPressed: _loading ? null : refresh, icon: const Icon(Icons.refresh)),
         ],
         bottom: _loading
             ? const PreferredSize(preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2))
@@ -114,18 +117,18 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutoRefresh {
         child: refs.isEmpty
             ? MessageView(
                 icon: Icons.star_outline_rounded,
-                title: 'No favorite stops yet',
-                message: 'Tap the star on any stop to see its next buses here.',
+                title: t.noFavoritesTitle,
+                message: t.noFavoritesBody,
                 actions: [
                   FilledButton.tonalIcon(
                     onPressed: () => widget.onBrowse(1),
                     icon: const Icon(Icons.near_me),
-                    label: const Text('Stops nearby'),
+                    label: Text(t.stopsNearby),
                   ),
                   FilledButton.tonalIcon(
                     onPressed: () => widget.onBrowse(2),
                     icon: const Icon(Icons.route),
-                    label: const Text('Browse lines'),
+                    label: Text(t.browseLines),
                   ),
                 ],
               )
@@ -143,7 +146,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutoRefresh {
                           key: const ValueKey('footer'),
                           padding: const EdgeInsets.all(12),
                           child: Text(
-                            'Updated ${formatClockSeconds(_updated!)} · refreshes every 20 s',
+                            t.updatedEvery(formatClockSeconds(_updated!), 20),
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline),
                           ),
@@ -205,10 +208,10 @@ class _FavoriteCard extends StatelessWidget {
         arrivals: app.withSchedule(stopRef, arrivals!),
         servedLines: regularLines,
         now: DateTime.now(),
-        horizon: app.lookAhead,
+        horizonMinutes: app.lookAheadMinutes,
       );
     } else if (error != null) {
-      body = Text('$error', style: TextStyle(color: theme.colorScheme.error));
+      body = Text(describeError(context.t, error!), style: TextStyle(color: theme.colorScheme.error));
     } else {
       body = const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator());
     }
@@ -226,14 +229,14 @@ class _FavoriteCard extends StatelessWidget {
               Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(stop?.name ?? 'Stop $stopRef', style: theme.textTheme.titleMedium),
-                    Text('Stop $stopRef', style: theme.textTheme.bodySmall),
+                    Text(stop?.name ?? context.t.stopNumber(stopRef), style: theme.textTheme.titleMedium),
+                    Text(context.t.stopNumber(stopRef), style: theme.textTheme.bodySmall),
                   ]),
                 ),
                 if (distance != null)
                   Text(formatDistance(distance!), style: theme.textTheme.bodyMedium),
                 IconButton(
-                  tooltip: 'Remove from favorites',
+                  tooltip: context.t.removeFavorite,
                   onPressed: onRemove,
                   icon: Icon(Icons.star_rounded, color: Colors.amber.shade600),
                 ),
@@ -246,7 +249,7 @@ class _FavoriteCard extends StatelessWidget {
                 ),
               ]),
               if (error != null && arrivals != null)
-                Text('Update failed, showing older data',
+                Text(context.t.updateFailedOlder,
                     style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
               Padding(padding: const EdgeInsets.only(right: 12, top: 4), child: body),
             ],

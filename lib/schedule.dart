@@ -97,22 +97,55 @@ class _Pattern {
   final Map<String, List<int>> offsetsAt;
 }
 
+/// How early a bus can run: a scheduled bus further than this from its
+/// timetabled time hasn't passed yet, whatever the live buses suggest.
+const earlyMargin = Duration(minutes: 10);
+
 /// [live] arrivals plus the [scheduled] buses that aren't among them, keeping
 /// at most [perDirection] scheduled ones per line and destination; soonest
 /// first.
 ///
 /// A live bus carries its trip's timetabled time ([Arrival.aimed]), which
-/// is how a scheduled bus is recognised as already live. A scheduled bus
-/// can't overtake a late one ahead of it, so it inherits the lateness of
-/// live buses timetabled before it in the same direction ([Arrival.delay]).
-List<Arrival> mergeSchedule(List<Arrival> live, List<Arrival> scheduled, {int perDirection = 2}) {
-  final remaining = [...scheduled];
-  for (final bus in live) {
+/// is how a scheduled bus is recognised as already live, or as gone: [seen]
+/// are live buses from earlier refreshes, and a scheduled bus timetabled
+/// before a live one in the same direction has passed (it would be ahead).
+/// Only a bus within [earlyMargin] of its timetabled time ([now] by default
+/// the clock) counts as gone; before that it stays, in case the live feed
+/// just lost it.
+/// A scheduled bus can't overtake a late one ahead of it either, so it
+/// inherits the lateness of live buses timetabled before it in the same
+/// direction ([Arrival.delay]).
+List<Arrival> mergeSchedule(
+  List<Arrival> live,
+  List<Arrival> scheduled, {
+  List<Arrival> seen = const [],
+  int perDirection = 2,
+  DateTime? now,
+}) {
+  final cutoff = (now ?? DateTime.now()).add(earlyMargin);
+  bool mayHavePassed(Arrival s) => !s.expected.isAfter(cutoff);
+  final remaining = [
+    for (final s in scheduled)
+      if (!(mayHavePassed(s) &&
+          live.any((bus) =>
+              bus.directionKey == s.directionKey &&
+              bus.aimed != null &&
+              bus.aimed!.difference(s.expected) > const Duration(minutes: 2))))
+        s,
+  ];
+  void drop(Arrival bus, {required bool gone}) {
     final aimed = bus.aimed;
-    if (aimed == null) continue;
-    final i = remaining.indexWhere(
-        (s) => s.lineRef == bus.lineRef && s.expected.difference(aimed).inSeconds.abs() <= 120);
+    if (aimed == null) return;
+    final i = remaining.indexWhere((s) =>
+        s.lineRef == bus.lineRef && s.expected.difference(aimed).inSeconds.abs() <= 120 && (!gone || mayHavePassed(s)));
     if (i >= 0) remaining.removeAt(i);
+  }
+
+  for (final bus in live) {
+    drop(bus, gone: false);
+  }
+  for (final bus in seen) {
+    if (!live.any((b) => identical(b, bus))) drop(bus, gone: true);
   }
   final shown = <String, int>{};
   final kept = <Arrival>[];

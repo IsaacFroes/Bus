@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../format.dart';
+import '../i18n.dart';
 import '../models.dart';
 import 'line_badge.dart';
 
@@ -17,7 +18,7 @@ class EtaText extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Text(
-      formatEta(arrival.expected, now),
+      formatEta(context.t, arrival.expected, now),
       style: (style ?? theme.textTheme.titleMedium)?.copyWith(
         fontWeight: arrival.scheduled ? FontWeight.w500 : FontWeight.bold,
         // Timetabled, not tracked: shown muted.
@@ -38,15 +39,16 @@ class BusDistanceText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = context.t;
     final d = arrival.distanceMeters;
     final atStop = d != null && d <= 30;
     final text = [
       if (arrival.scheduled)
-        'Scheduled'
+        t.scheduled
       else if (atStop)
-        'At the stop'
+        t.atTheStop
       else if (d != null)
-        '${formatDistance(d)} away',
+        t.away(formatDistance(d)),
       ?extra,
     ].join(' · ');
     return Text(
@@ -83,7 +85,7 @@ class ArrivalTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final delay = formatDelay(arrival.delay);
+    final delay = formatDelay(context.t, arrival.delay);
     return ListTile(
       // A scheduled bus has no position to show or vehicle to follow.
       onTap: arrival.scheduled ? null : onTap,
@@ -96,7 +98,7 @@ class ArrivalTile extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: Tooltip(
-              message: 'Following in notifications',
+              message: context.t.followingInNotifications,
               child: Icon(Icons.notifications_active, size: 20, color: theme.colorScheme.primary),
             ),
           ),
@@ -121,7 +123,7 @@ class LineArrivalsList extends StatelessWidget {
     required this.arrivals,
     required this.servedLines,
     required this.now,
-    this.horizon = BusApi.arrivalsHorizon,
+    this.horizonMinutes = BusApi.arrivalsHorizonMinutes,
   });
 
   /// Live and scheduled ([Arrival.scheduled]) buses.
@@ -131,12 +133,14 @@ class LineArrivalsList extends StatelessWidget {
   final List<String> servedLines;
   final DateTime now;
 
-  /// How far ahead [arrivals] reach, e.g. "90 min".
-  final String horizon;
+  /// How far ahead [arrivals] reach.
+  final int horizonMinutes;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final t = context.t;
+    final horizon = t.minutesSpan(horizonMinutes);
     final groups = <String, List<Arrival>>{};
     for (final a in arrivals) {
       groups.putIfAbsent(a.directionKey, () => []).add(a);
@@ -169,7 +173,9 @@ class LineArrivalsList extends StatelessWidget {
                     EtaText(group.first, now: now),
                     if (group.length > 1)
                       Text(
-                        'then ${formatEta(group[1].expected, now)}${group[1].scheduled ? ' (scheduled)' : ''}',
+                        group[1].scheduled
+                            ? t.thenEtaScheduled(formatEta(t, group[1].expected, now))
+                            : t.thenEta(formatEta(t, group[1].expected, now)),
                         style: muted,
                       ),
                   ],
@@ -180,14 +186,14 @@ class LineArrivalsList extends StatelessWidget {
         if (groups.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text('No buses in the next $horizon', style: muted),
+            child: Text(t.noBusesIn(horizon), style: muted),
           ),
         if (idle.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Row(
               children: [
-                Text(groups.isEmpty ? 'Lines: ' : 'Not in the next $horizon: ',
+                Text(groups.isEmpty ? t.linesLabel : t.notInNext(horizon),
                     style: theme.textTheme.bodySmall),
                 Expanded(child: LineBadgeRow(idle, size: 18)),
               ],

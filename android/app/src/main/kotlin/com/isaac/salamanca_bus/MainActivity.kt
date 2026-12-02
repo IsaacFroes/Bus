@@ -86,7 +86,10 @@ class MainActivity : FlutterActivity() {
         if (!getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
             return result.success("denied")
         }
-        followBus(args)
+        (args["labels"] as? Map<*, *>)?.let { labels ->
+            BusFollowService.labels = labels.entries.associate { "${it.key}" to "${it.value}" }
+        }
+        followBus(args - "labels")
         result.success("ok")
     }
 

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_state.dart';
+import 'i18n.dart';
 import 'screens/home_shell.dart';
 import 'screens/stop_page.dart';
 
@@ -40,13 +42,26 @@ class SalamancaBusApp extends StatelessWidget {
     const seed = Color(0xFF1565C0);
     return AppScope(
       state: state,
-      child: MaterialApp(
-        title: 'Buses de Salamanca',
-        navigatorKey: _navigator,
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.light),
-        darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark),
-        home: const HomeShell(),
+      // Only a language change rebuilds the app root.
+      child: ValueListenableBuilder<Locale?>(
+        valueListenable: state.locale,
+        builder: (context, locale, _) => MaterialApp(
+          title: 'Buses de Salamanca',
+          navigatorKey: _navigator,
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.light),
+          darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark),
+          // Null follows the phone, falling back to English.
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: const HomeShell(),
+        ),
       ),
     );
   }

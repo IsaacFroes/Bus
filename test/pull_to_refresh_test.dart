@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:salamanca_bus/api.dart';
 import 'package:salamanca_bus/app_state.dart';
+import 'package:salamanca_bus/l10n/app_localizations.dart';
 import 'package:salamanca_bus/screens/lines_screen.dart';
 
 void main() {
@@ -29,7 +30,14 @@ void main() {
     await state.refreshCatalog();
     expect(lineRequests, 1);
 
-    await tester.pumpWidget(AppScope(state: state, child: const MaterialApp(home: LinesScreen())));
+    await tester.pumpWidget(AppScope(
+      state: state,
+      child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: LinesScreen(),
+      ),
+    ));
     expect(find.text('Line one'), findsOneWidget);
 
     await tester.fling(find.text('Line one'), const Offset(0, 400), 1000);

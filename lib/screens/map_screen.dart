@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../widgets/auto_refresh.dart';
 import '../widgets/bus_map.dart';
@@ -98,7 +99,7 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Live map'),
+        title: Text(context.t.liveMap),
         actions: const [StopSearchButton()],
       ),
       body: CatalogGate(
@@ -110,7 +111,7 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
       floatingActionButton: app.userLocation == null
           ? null
           : FloatingActionButton.small(
-              tooltip: 'My location',
+              tooltip: context.t.myLocation,
               onPressed: () => _map.move(app.userLocation!, 16),
               child: const Icon(Icons.my_location),
             ),
@@ -159,12 +160,12 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
               FilledButton.tonalIcon(
                 onPressed: _pickLines,
                 icon: const Icon(Icons.filter_list),
-                label: Text(_shownLines.isEmpty ? 'Show lines' : 'Lines: ${_shownLines.length}'),
+                label: Text(_shownLines.isEmpty ? context.t.showLines : context.t.linesCount(_shownLines.length)),
               ),
               if (_shownLines.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  tooltip: 'Show all lines',
+                  tooltip: context.t.showAllLines,
                   onPressed: () => _setLines({}),
                   icon: const Icon(Icons.close),
                 ),
@@ -176,7 +177,7 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
                   color: theme.colorScheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text('${buses.length} buses live', style: theme.textTheme.labelLarge),
+                child: Text(context.t.busesLive(buses.length), style: theme.textTheme.labelLarge),
               ),
             ]),
           ),
@@ -188,7 +189,7 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
               child: Center(
                 child: Chip(
                   avatar: const Icon(Icons.zoom_in, size: 18),
-                  label: const Text('Zoom in to see stops'),
+                  label: Text(context.t.zoomForStops),
                   backgroundColor: theme.colorScheme.surfaceContainerHigh,
                 ),
               ),
@@ -220,9 +221,9 @@ class _LinePickerState extends State<_LinePicker> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
             child: Row(children: [
-              Expanded(child: Text('Show lines', style: theme.textTheme.titleLarge)),
-              TextButton(onPressed: () => setState(_selected.clear), child: const Text('Clear')),
-              FilledButton(onPressed: () => Navigator.pop(context, _selected), child: const Text('Apply')),
+              Expanded(child: Text(context.t.showLines, style: theme.textTheme.titleLarge)),
+              TextButton(onPressed: () => setState(_selected.clear), child: Text(context.t.clear)),
+              FilledButton(onPressed: () => Navigator.pop(context, _selected), child: Text(context.t.apply)),
             ]),
           ),
           Flexible(

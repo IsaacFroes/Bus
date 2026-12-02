@@ -6,6 +6,7 @@ import '../api.dart';
 import '../app_state.dart';
 import '../follow.dart';
 import '../format.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../widgets/arrivals.dart';
 import '../widgets/auto_refresh.dart';
@@ -88,14 +89,14 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(stop?.name ?? 'Stop ${widget.stopRef}', maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text('Stop ${widget.stopRef}', style: theme.textTheme.bodySmall),
+            Text(stop?.name ?? context.t.stopNumber(widget.stopRef), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(context.t.stopNumber(widget.stopRef), style: theme.textTheme.bodySmall),
           ],
         ),
         actions: [
           FavoriteButton(stopRef: widget.stopRef),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: context.t.refresh,
             onPressed: _loading ? null : refresh,
             icon: const Icon(Icons.refresh),
           ),
@@ -194,6 +195,7 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
   Future<void> _toggleFollow(BusStop stop, Arrival a) async {
     final follower = AppScope.of(context, listen: false).follower;
     final messenger = ScaffoldMessenger.of(context);
+    final t = context.t;
     void show(String text, [SnackBarAction? action]) => messenger
       ..hideCurrentSnackBar()
       // Messages with an action stay until dismissed unless told otherwise.
@@ -201,27 +203,28 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
 
     if (follower.isFollowing(stop.ref, a.vehicleId)) {
       await follower.unfollow(stop.ref, a.vehicleId);
-      show('Stopped following bus ${a.lineRef}');
+      show(t.stoppedFollowing(a.lineRef));
       return;
     }
-    switch (await follower.follow(stop, a)) {
+    switch (await follower.follow(stop, a, t)) {
       case FollowResult.following:
         show(
-          'Following bus ${a.lineRef} in your notifications',
-          SnackBarAction(label: 'Undo', onPressed: () => follower.unfollow(stop.ref, a.vehicleId)),
+          t.followingBus(a.lineRef),
+          SnackBarAction(label: t.undo, onPressed: () => follower.unfollow(stop.ref, a.vehicleId)),
         );
       case FollowResult.notificationsDenied:
         show(
-          'Allow notifications to follow buses',
-          SnackBarAction(label: 'Settings', onPressed: follower.openSettings),
+          t.allowNotifications,
+          SnackBarAction(label: t.tabSettings, onPressed: follower.openSettings),
         );
       case FollowResult.unsupported:
-        show('Following buses in notifications works on Android phones');
+        show(t.followAndroidOnly);
     }
   }
 
   Widget _buildList(BusStop? stop) {
     final theme = Theme.of(context);
+    final t = context.t;
     final now = DateTime.now();
     final app = AppScope.of(context);
     // Live buses, plus timetabled ones the live feed doesn't list.
@@ -246,10 +249,8 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
         const SizedBox(height: 48),
         MessageView(
           icon: outage ? Icons.cloud_off : Icons.schedule,
-          title: outage ? 'No live arrivals for now' : 'No buses in the next ${app.lookAhead}',
-          message: outage || app.hasScheduleToday
-              ? null
-              : "Live times only reach that far; the stop's own screen may show later buses.",
+          title: outage ? t.noLiveArrivals : t.noBusesIn(t.minutesSpan(app.lookAheadMinutes)),
+          message: outage || app.hasScheduleToday ? null : t.liveReachNote,
         ),
       ]);
     } else {
@@ -284,7 +285,7 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
-                    label: const Text('All'),
+                    label: Text(t.all),
                     selected: _lineFilter == null,
                     onSelected: (_) => _setLineFilter(null),
                   ),
@@ -309,12 +310,12 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
             child: Text(
               [
                 _error != null
-                    ? 'Update failed · showing data from ${formatClockSeconds(_updated!)}'
-                    : 'Updated ${formatClockSeconds(_updated!)} · refreshes every 15 s',
+                    ? t.updateFailedFrom(formatClockSeconds(_updated!))
+                    : t.updatedEvery(formatClockSeconds(_updated!), 15),
                 app.hasScheduleToday
-                    ? 'Live times reach ${BusApi.arrivalsHorizon}; grey ones are from the timetable'
-                    : 'Live times reach ${BusApi.arrivalsHorizon}',
-                if (follower.supported && arrivals.isNotEmpty) 'Hold a bus to follow it in your notifications',
+                    ? t.liveReachSchedule(t.minutesSpan(BusApi.arrivalsHorizonMinutes))
+                    : t.liveReach(t.minutesSpan(BusApi.arrivalsHorizonMinutes)),
+                if (follower.supported && arrivals.isNotEmpty) t.holdToFollow,
               ].join('\n'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -357,8 +358,8 @@ class _StopQuickSheetState extends State<StopQuickSheet> {
             Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(stop?.name ?? 'Stop ${widget.stopRef}', style: theme.textTheme.titleMedium),
-                  Text('Stop ${widget.stopRef}', style: theme.textTheme.bodySmall),
+                  Text(stop?.name ?? context.t.stopNumber(widget.stopRef), style: theme.textTheme.titleMedium),
+                  Text(context.t.stopNumber(widget.stopRef), style: theme.textTheme.bodySmall),
                 ]),
               ),
               FavoriteButton(stopRef: widget.stopRef),
@@ -371,7 +372,9 @@ class _StopQuickSheetState extends State<StopQuickSheet> {
             FutureBuilder<List<Arrival>>(
               future: _future,
               builder: (context, snap) {
-                if (snap.hasError) return Text('${snap.error}', style: TextStyle(color: theme.colorScheme.error));
+                if (snap.hasError) {
+                  return Text(describeError(context.t, snap.error!), style: TextStyle(color: theme.colorScheme.error));
+                }
                 if (!snap.hasData) {
                   return const Padding(
                     padding: EdgeInsets.all(12),
@@ -379,7 +382,7 @@ class _StopQuickSheetState extends State<StopQuickSheet> {
                   );
                 }
                 final list = app.withSchedule(widget.stopRef, snap.data!, line: widget.lineRef).take(3).toList();
-                if (list.isEmpty) return Text('No buses of this line in the next ${app.lookAhead}');
+                if (list.isEmpty) return Text(context.t.noBusesOfLineIn(context.t.minutesSpan(app.lookAheadMinutes)));
                 final now = DateTime.now();
                 return Column(children: [for (final a in list) ArrivalTile(arrival: a, now: now)]);
               },
@@ -394,7 +397,7 @@ class _StopQuickSheetState extends State<StopQuickSheet> {
                   nav.push(StopPage.route(widget.stopRef));
                 },
                 icon: const Icon(Icons.schedule),
-                label: const Text('All arrivals'),
+                label: Text(context.t.allArrivals),
               ),
             ),
           ],

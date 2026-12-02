@@ -1,7 +1,23 @@
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'l10n/app_localizations.dart';
 import 'widgets/bus_map.dart';
+
+enum LocationProblem {
+  servicesOff,
+  denied,
+  outside,
+  failed;
+
+  /// For people, in the app's language.
+  String describe(AppLocalizations t) => switch (this) {
+        servicesOff => t.locServicesOff,
+        denied => t.locDenied,
+        outside => t.locOutside,
+        failed => t.locFailed,
+      };
+}
 
 class LocationResult {
   const LocationResult(this.position, [this.problem]);
@@ -9,8 +25,8 @@ class LocationResult {
   /// Null when the position is unavailable or far from Salamanca.
   final LatLng? position;
 
-  /// Human-readable reason when [position] is null.
-  final String? problem;
+  /// Why [position] is null.
+  final LocationProblem? problem;
 }
 
 const _distance = Distance();
@@ -19,12 +35,12 @@ const _distance = Distance();
 Future<LocationResult> locateUser() async {
   try {
     if (!await Geolocator.isLocationServiceEnabled()) {
-      return const LocationResult(null, 'Location services are turned off');
+      return const LocationResult(null, LocationProblem.servicesOff);
     }
     var perm = await Geolocator.checkPermission();
     if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
     if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-      return const LocationResult(null, 'Location permission was denied');
+      return const LocationResult(null, LocationProblem.denied);
     }
     final pos = await Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(
@@ -34,11 +50,11 @@ Future<LocationResult> locateUser() async {
     );
     final point = LatLng(pos.latitude, pos.longitude);
     if (_distance(point, salamancaCenter) > 25000) {
-      return const LocationResult(null, 'You seem to be outside Salamanca');
+      return const LocationResult(null, LocationProblem.outside);
     }
     return LocationResult(point);
   } catch (_) {
-    return const LocationResult(null, 'Could not get your location');
+    return const LocationResult(null, LocationProblem.failed);
   }
 }
 

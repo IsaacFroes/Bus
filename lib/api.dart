@@ -3,17 +3,33 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'l10n/app_localizations.dart';
 import 'models.dart';
 
-class BusApiException implements Exception {
-  BusApiException(this.message, {this.statusCode});
+enum BusApiError { timeout, offline, server, noData, noStops }
 
-  final String message;
+class BusApiException implements Exception {
+  BusApiException(this.kind, {this.statusCode});
+
+  final BusApiError kind;
   final int? statusCode;
 
+  /// For people, in the app's language.
+  String describe(AppLocalizations t) => switch (kind) {
+        BusApiError.timeout => t.errTimeout,
+        BusApiError.offline => t.errOffline,
+        BusApiError.server => t.errServer(statusCode ?? 0),
+        BusApiError.noData => t.errNoData,
+        BusApiError.noStops => t.errNoStops,
+      };
+
   @override
-  String toString() => message;
+  String toString() => 'BusApiException(${kind.name}${statusCode == null ? '' : ', $statusCode'})';
 }
+
+/// [error] for people: an API problem in words, anything else as it is.
+String describeError(AppLocalizations t, Object error) =>
+    error is BusApiException ? error.describe(t) : '$error';
 
 /// Client for the JSON API behind salamancadetransportes.com.
 ///
@@ -24,10 +40,10 @@ class BusApi {
 
   static const baseUrl = 'https://salamancadetransportes.com';
 
-  /// How far ahead arrivals reach: buses due later aren't listed, though
-  /// they're on the road (about 30 minutes since late 2026; up to an hour
-  /// before). The stops' own screens look further ahead.
-  static const arrivalsHorizon = '30 min';
+  /// How far ahead arrivals reach, in minutes: buses due later aren't
+  /// listed, though they're on the road (about 30 minutes since late 2026;
+  /// up to an hour before). The stops' own screens look further ahead.
+  static const arrivalsHorizonMinutes = 30;
   static const _timeout = Duration(seconds: 15);
 
   final http.Client _client;
@@ -41,12 +57,12 @@ class BusApi {
         'User-Agent': 'SalamancaBus/1.0',
       }).timeout(_timeout);
     } on TimeoutException {
-      throw BusApiException('The server took too long to respond');
+      throw BusApiException(BusApiError.timeout);
     } catch (_) {
-      throw BusApiException('No connection to the bus server');
+      throw BusApiException(BusApiError.offline);
     }
     if (res.statusCode != 200) {
-      throw BusApiException('Server error (${res.statusCode})', statusCode: res.statusCode);
+      throw BusApiException(BusApiError.server, statusCode: res.statusCode);
     }
     return jsonDecode(utf8.decode(res.bodyBytes));
   }

@@ -67,6 +67,13 @@ class BusFollowService : Service() {
         /** Polls in a row without the bus before it counts as lost. */
         private const val MAX_MISSES = 4
 
+        /**
+         * Notification texts in the app's language, sent by the app with each
+         * follow request (see follow.dart); "§1", "§2" mark the values.
+         */
+        @Volatile
+        var labels: Map<String, String> = emptyMap()
+
         /** Keys ("stop|vehicle") of the buses being followed, for the app. */
         val followed: MutableSet<String> = Collections.synchronizedSet(LinkedHashSet())
 
@@ -120,8 +127,8 @@ class BusFollowService : Service() {
     override fun onCreate() {
         super.onCreate()
         notifications.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Followed buses", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Arrival time and distance of the buses you follow"
+            NotificationChannel(CHANNEL, text("channel", "Followed buses"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = text("channelDesc", "Arrival time and distance of the buses you follow")
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)
@@ -221,15 +228,27 @@ class BusFollowService : Service() {
                     // Gone from the stop's list: it arrived if it was about to.
                     val wasClose = f.expected - now < 2 * 60_000 || (f.distance ?: Int.MAX_VALUE) <= 200
                     if (wasClose) {
-                        ended += f to finalNotification(f, "Bus ${f.lineRef} has reached ${f.stopName}", "Heading to ${f.destination}")
+                        ended += f to finalNotification(
+                            f,
+                            text("reached", "Bus §1 has reached §2", f.lineRef, f.stopName),
+                            text("headingTo", "Heading to §1", f.destination),
+                        )
                     } else if (f.misses >= MAX_MISSES) {
-                        ended += f to finalNotification(f, "Lost track of bus ${f.lineRef}", "It's no longer listed for ${f.stopName}")
+                        ended += f to finalNotification(
+                            f,
+                            text("lost", "Lost track of bus §1", f.lineRef),
+                            text("lostText", "It's no longer listed for §1", f.stopName),
+                        )
                     }
                 }
                 Result.Failed -> {} // keep the last data; it shows how old it is
             }
             if (now - f.started > MAX_FOLLOW_MS && ended.none { it.first === f }) {
-                ended += f to finalNotification(f, "Stopped following bus ${f.lineRef}", "Followed for 2 hours")
+                ended += f to finalNotification(
+                    f,
+                    text("tooLong", "Stopped following bus §1", f.lineRef),
+                    text("tooLongText", "Followed for 2 hours"),
+                )
             }
         }
         for ((f, _) in ended) follows.remove(f.key)
@@ -292,22 +311,22 @@ class BusFollowService : Service() {
         val minutes = (seconds / 60.0).roundToInt()
         val atStop = (f.distance ?: Int.MAX_VALUE) <= 30
         val eta = when {
-            atStop -> "At the stop"
-            seconds <= 30 -> "Arriving"
-            minutes >= 60 -> "at ${clock(f.expected)}"
-            else -> "in $minutes min"
+            atStop -> text("atStop", "At the stop")
+            seconds <= 30 -> text("arriving", "Arriving")
+            minutes >= 60 -> text("atTime", "at §1", clock(f.expected))
+            else -> text("inMin", "in §1 min", minutes)
         }
         // The status bar chip shows text of up to 7 characters in full.
         val chip = when {
-            atStop || seconds <= 30 -> "Now"
+            atStop || seconds <= 30 -> text("chipNow", "Now")
             minutes >= 60 -> clock(f.expected)
-            else -> "$minutes min"
+            else -> text("chipMin", "§1 min", minutes)
         }
         val details = listOfNotNull(
-            f.distance?.takeUnless { atStop }?.let { "${distance(it)} away" },
-            "due ${clock(f.expected)}",
+            f.distance?.takeUnless { atStop }?.let { text("away", "§1 away", distance(it)) },
+            text("due", "due §1", clock(f.expected)),
             f.stopName,
-            if (now - f.updated > 60_000) "no update since ${clock(f.updated)}" else null,
+            if (now - f.updated > 60_000) text("noUpdate", "no update since §1", clock(f.updated)) else null,
         ).joinToString(" · ")
 
         val builder = Notification.Builder(this, CHANNEL)
@@ -326,7 +345,7 @@ class BusFollowService : Service() {
             .setContentIntent(openStop(f))
             // Dismissed by the user (allowed for Live Updates): stop following.
             .setDeleteIntent(unfollowIntent(f))
-            .addAction(Notification.Action.Builder(null, "Stop following", unfollowIntent(f)).build())
+            .addAction(Notification.Action.Builder(null, text("stopFollowing", "Stop following"), unfollowIntent(f)).build())
         // Live Update (Android 16): promoted, with the chip text. Older
         // versions ignore these extras.
         builder.addExtras(android.os.Bundle().apply {
@@ -389,6 +408,13 @@ class BusFollowService : Service() {
         Intent(this, BusFollowService::class.java).setAction(ACTION_UNFOLLOW).putExtra(EXTRA_KEY, f.key),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
+
+    /** [labels]' text for [key] (or [english]), with §1, §2… replaced by [args]. */
+    private fun text(key: String, english: String, vararg args: Any): String {
+        var s = labels[key] ?: english
+        args.forEachIndexed { i, value -> s = s.replace("§${i + 1}", value.toString()) }
+        return s
+    }
 
     private fun clock(ms: Long) = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
 

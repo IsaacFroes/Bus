@@ -14,6 +14,9 @@ targeting Android and Windows, with iOS planned.
   its stops, the next departures from the terminus, and the full timetable by day type.
 - **Search**: stops by street name or stop number.
 - **Stop page**: pick a line to see its route and all its buses; tap an arrival to see that bus.
+- **Settings**: language (English, Español, Português, or the phone's), timetable times on/off,
+  export and import of favorites (as text to share or paste), and About (version, author, AI
+  disclaimer, data sources, open-source licences).
 - **Follow a bus** (Android): hold an arrival on a stop page to keep it in the notification tray
   with its arrival time and distance, updated while the app is closed (see below).
 - Maps stay north-up by default; the compass button toggles rotation.
@@ -62,12 +65,24 @@ How it shows on a stop page and in Favorites:
 - **Lateness:** a scheduled bus inherits the delay of late live buses ahead of it in the same
   direction.
 - **Outages:** the timetable still shows when the live server sends nothing.
+- **Passed buses:** a scheduled bus isn't shown again once its trip has been seen live, or once a
+  later trip in the same direction is live (it would be ahead of that one). Both apply only from
+  10 minutes before its timetabled time, as buses run up to that early. Before then it stays, in
+  case the live feed just lost it.
+- **Settings:** the "Show timetable times" switch turns all of this off.
+
+**Real times vs the timetable.** At some stops the timetable is off from reality. For example,
+line 10 at stop 39 is timetabled at :08/:28/:48 but passes around :00/:20/:40.
+[tool/watch_buses.py](tool/watch_buses.py) records every bus's position every 20 seconds, as one
+request like the live map, into `tool/.cache/watch/`. That shows when buses really pass each
+stop. Start it with `tool/watch_start.cmd` and pause it with `tool/watch_stop.cmd`, e.g. before
+turning the PC off. Restarting appends to the same files and never runs two copies.
 
 **Source.** The timetable is the GTFS feed "Salamanca de Transportes" from Spain's National Access
 Point, [nap.transportes.gob.es](https://nap.transportes.gob.es). A free account is needed to
 download it. Each file covers about a month. Its licence (*Licencia de datos abiertos del
 Ministerio de Transportes y Movilidad Sostenible*) requires the credit "Powered by MITRAMS" with a
-link to transportes.gob.es. The app shows it on the Lines screen, under "Data sources".
+link to transportes.gob.es. The app shows it in Settings > About, under "Data sources".
 
 **Monthly update:**
 1. Log in to the NAP and download the new zip.
@@ -75,8 +90,8 @@ link to transportes.gob.es. The app shows it on the Lines screen, under "Data so
 3. Run `python tool/build_schedule.py`, which uses the newest zip.
 4. Rebuild the app.
 
-Outside the period a timetable covers, the app shows live times only, and "Data sources" says
-when the timetable expired.
+Outside the period a timetable covers, the app shows live times only, and Settings says when the
+timetable expired.
 
 ### Moving buses
 
@@ -182,6 +197,14 @@ flutter test
 ```
 
 On Windows, Developer Mode must be on (Flutter plugins need symlinks).
+
+### Translations
+
+Texts live in [lib/l10n](lib/l10n): `app_en.arb` (the template), `app_es.arb` and `app_pt.arb`.
+Flutter generates `AppLocalizations` from them on every build, or with `flutter gen-l10n`; code
+uses `context.t.someKey`. The Android notification gets its texts from the app, in the chosen
+language (`BusFollower.notificationLabels`). Data stays as published: stop names, and the
+metropolitan timetables' notes, which are in English.
 
 ### iPhone and iPad
 

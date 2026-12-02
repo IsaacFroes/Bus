@@ -3,6 +3,8 @@ import 'dart:ui' show Color;
 
 import 'package:latlong2/latlong.dart';
 
+import 'l10n/app_localizations.dart';
+
 /// Metropolitan (Avanza) lines: published timetables, not live data.
 ///
 /// Built by tool/build_metro.py into assets/metro.json. Timetables only list
@@ -10,14 +12,20 @@ import 'package:latlong2/latlong.dart';
 
 /// Which timetable column applies on a given day.
 enum ServiceDay {
-  weekday('Weekdays'),
-  weekdaySchool('School days'),
-  weekdayNoSchool('Weekdays, no school'),
-  saturday('Saturdays'),
-  sunday('Sundays & holidays');
+  weekday,
+  weekdaySchool,
+  weekdayNoSchool,
+  saturday,
+  sunday;
 
-  const ServiceDay(this.label);
-  final String label;
+  /// For people, in the app's language.
+  String label(AppLocalizations t) => switch (this) {
+        weekday => t.serviceWeekdays,
+        weekdaySchool => t.serviceSchoolDays,
+        weekdayNoSchool => t.serviceNoSchool,
+        saturday => t.serviceSaturdays,
+        sunday => t.serviceSundays,
+      };
 
   static ServiceDay? fromKey(String key) => switch (key) {
         'weekday' => weekday,

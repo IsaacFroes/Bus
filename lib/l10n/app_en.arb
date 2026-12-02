@@ -1,0 +1,567 @@
+{
+  "@@locale": "en",
+  "tabFavorites": "Favorites",
+  "tabNearby": "Nearby",
+  "tabLines": "Lines",
+  "tabMap": "Map",
+  "tabSettings": "Settings",
+  "refresh": "Refresh",
+  "retry": "Retry",
+  "undo": "Undo",
+  "ok": "OK",
+  "cancel": "Cancel",
+  "myLocation": "My location",
+  "stopNumber": "Stop {ref}",
+  "@stopNumber": {
+    "placeholders": {
+      "ref": {
+        "type": "String"
+      }
+    }
+  },
+  "lineNumber": "Line {ref}",
+  "@lineNumber": {
+    "placeholders": {
+      "ref": {
+        "type": "String"
+      }
+    }
+  },
+  "addFavorite": "Add to favorites",
+  "removeFavorite": "Remove from favorites",
+  "couldNotLoad": "Could not load bus data",
+  "errTimeout": "The server took too long to respond",
+  "errOffline": "No connection to the bus server",
+  "errServer": "Server error ({code})",
+  "@errServer": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "errNoData": "The bus server is sending no data right now",
+  "errNoStops": "No stops available right now",
+  "outageTitle": "The bus server isn't sending live data right now",
+  "outageBody": "Lines, stops and timetables still work. Arrival times come back when the server does.",
+  "locServicesOff": "Location services are turned off",
+  "locDenied": "Location permission was denied",
+  "locOutside": "You seem to be outside Salamanca",
+  "locFailed": "Could not get your location",
+  "pickSpotHint": "{problem}. Tap the map to pick a spot.",
+  "@pickSpotHint": {
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "etaArriving": "Arriving",
+  "etaIn": "in {minutes} min",
+  "@etaIn": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "etaAt": "at {time}",
+  "@etaAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "etaNow": "now",
+  "onTime": "on time",
+  "minLate": "{minutes} min late",
+  "@minLate": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "minEarly": "{minutes} min early",
+  "@minEarly": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "walk": "{minutes} min walk",
+  "@walk": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "today": "today",
+  "tomorrow": "tomorrow",
+  "away": "{distance} away",
+  "@away": {
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "minutesSpan": "{minutes} min",
+  "@minutesSpan": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "atTheStop": "At the stop",
+  "scheduled": "Scheduled",
+  "followingInNotifications": "Following in notifications",
+  "thenEta": "then {eta}",
+  "@thenEta": {
+    "placeholders": {
+      "eta": {
+        "type": "String"
+      }
+    }
+  },
+  "thenEtaScheduled": "then {eta} (scheduled)",
+  "@thenEtaScheduled": {
+    "placeholders": {
+      "eta": {
+        "type": "String"
+      }
+    }
+  },
+  "noBusesIn": "No buses in the next {span}",
+  "@noBusesIn": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "linesLabel": "Lines: ",
+  "notInNext": "Not in the next {span}: ",
+  "@notInNext": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "removedStop": "Removed {name}",
+  "@removedStop": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noFavoritesTitle": "No favorite stops yet",
+  "noFavoritesBody": "Tap the star on any stop to see its next buses here.",
+  "stopsNearby": "Stops nearby",
+  "browseLines": "Browse lines",
+  "updatedEvery": "Updated {time} · refreshes every {seconds} s",
+  "@updatedEvery": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "updateFailedOlder": "Update failed, showing older data",
+  "updateFailedFrom": "Update failed · showing data from {time}",
+  "@updateFailedFrom": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pickedPointNotice": "Showing stops around the point you picked on the map",
+  "findingStops": "Finding stops near you…",
+  "metroStopsHeader": "Metropolitan stops · timetable only",
+  "dayLines": "Day lines",
+  "nightLines": "Night lines",
+  "specialServices": "Special services",
+  "specialServicesSub": "Events, fairs and seasonal routes",
+  "liveMap": "Live map",
+  "showLines": "Show lines",
+  "linesCount": "Lines: {count}",
+  "@linesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "showAllLines": "Show all lines",
+  "busesLive": "{count} buses live",
+  "@busesLive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "zoomForStops": "Zoom in to see stops",
+  "clear": "Clear",
+  "apply": "Apply",
+  "osmContributors": "OpenStreetMap contributors",
+  "northLocked": "North locked · tap to allow rotating",
+  "northLock": "Turn north up and lock",
+  "searchStops": "Search stops",
+  "searchHint": "Stop name or number",
+  "searchEmpty": "Type a street name or a stop number",
+  "searchNoMatch": "No stops match \"{query}\"",
+  "@searchNoMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "toDestination": "To {destination}",
+  "@toDestination": {
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "lineSummaryBoth": "{stops} stops (both directions) · {buses} buses running",
+  "@lineSummaryBoth": {
+    "placeholders": {
+      "stops": {
+        "type": "int"
+      },
+      "buses": {
+        "type": "int"
+      }
+    }
+  },
+  "lineSummaryDir": "{direction} · {stops} stops · {buses} buses running",
+  "@lineSummaryDir": {
+    "placeholders": {
+      "direction": {
+        "type": "String"
+      },
+      "stops": {
+        "type": "int"
+      },
+      "buses": {
+        "type": "int"
+      }
+    }
+  },
+  "otherStops": "Other stops on this line",
+  "stoppedFollowing": "Stopped following bus {line}",
+  "@stoppedFollowing": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "followingBus": "Following bus {line} in your notifications",
+  "@followingBus": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "allowNotifications": "Allow notifications to follow buses",
+  "followAndroidOnly": "Following buses in notifications works on Android phones",
+  "noLiveArrivals": "No live arrivals for now",
+  "liveReachNote": "Live times only reach that far; the stop's own screen may show later buses.",
+  "all": "All",
+  "liveReachSchedule": "Live times reach {span}; grey ones are from the timetable",
+  "@liveReachSchedule": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "liveReach": "Live times reach {span}",
+  "@liveReach": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "holdToFollow": "Hold a bus to follow it in your notifications",
+  "noBusesOfLineIn": "No buses of this line in the next {span}",
+  "@noBusesOfLineIn": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "allArrivals": "All arrivals",
+  "serviceWeekdays": "Weekdays",
+  "serviceSchoolDays": "School days",
+  "serviceNoSchool": "Weekdays, no school",
+  "serviceSaturdays": "Saturdays",
+  "serviceSundays": "Sundays & holidays",
+  "fromPlace": "From {place}",
+  "@fromPlace": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "nextDeparturesFrom": "Next departures from {place}",
+  "@nextDeparturesFrom": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "estimatedArrivalsAt": "Estimated arrivals at {stop}",
+  "@estimatedArrivalsAt": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "showDeparturesFrom": "Show departures from {place}",
+  "@showDeparturesFrom": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "noDeparturesWeek": "No departures in the next week",
+  "metroTimetableNote": "Timetabled departures; this line has no live tracking. Tap a stop for estimated arrival times there.",
+  "metroEstimateNote": "Estimated from the timetable and the distance along the route, at an average bus speed. Traffic and stop variants can change it.",
+  "timetableDeparturesFrom": "Timetable · departures from {place}",
+  "@timetableDeparturesFrom": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "dayToday": "{day} (today)",
+  "@dayToday": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "noServiceToday": "No service today.",
+  "schoolDaysNote": "School days are estimated from the usual Castilla y León school calendar.",
+  "stopsHeader": "Stops",
+  "timetableFrom": "Timetable from {operator}",
+  "@timetableFrom": {
+    "placeholders": {
+      "operator": {
+        "type": "String"
+      }
+    }
+  },
+  "publishedOn": ", published {date}",
+  "@publishedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "checkSourceForChanges": " Check {source} for changes.",
+  "@checkSourceForChanges": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "stopLocationsOsm": " Stop locations © OpenStreetMap contributors.",
+  "noDepartures": "No departures",
+  "locationNotOnMap": "Location not on the map",
+  "live": "Live",
+  "metroStopEstimated": "Metropolitan stop · estimated from the timetable",
+  "noBusesSoon": "No buses soon",
+  "approxAtIn": "≈ {time} (in {minutes} min)",
+  "@approxAtIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "approxAt": "≈ {time}",
+  "@approxAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "thenJoin": ", then ",
+  "metroLines": "Metropolitan lines",
+  "timetablesOnly": "Timetables only, no live times",
+  "avanzaNoSoon": "Avanza · no departures soon",
+  "avanzaNext": "Avanza · next from {place} {time}",
+  "@avanzaNext": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notifChipNow": "Now",
+  "notifDue": "due {time}",
+  "@notifDue": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notifNoUpdate": "no update since {time}",
+  "@notifNoUpdate": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "notifStopFollowing": "Stop following",
+  "notifReached": "Bus {line} has reached {stop}",
+  "@notifReached": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "notifHeadingTo": "Heading to {destination}",
+  "@notifHeadingTo": {
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "notifLost": "Lost track of bus {line}",
+  "@notifLost": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "notifLostText": "It's no longer listed for {stop}",
+  "@notifLostText": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "notifTooLongText": "Followed for 2 hours",
+  "notifChannel": "Followed buses",
+  "notifChannelDesc": "Arrival time and distance of the buses you follow",
+  "language": "Language",
+  "languageSystem": "Same as the phone",
+  "scheduledTimesTitle": "Show timetable times",
+  "scheduledTimesSub": "Add scheduled buses where live times don't reach or aren't available",
+  "timetableValidUntil": "Timetable valid until {date}",
+  "@timetableValidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "timetableExpired": "Timetable expired on {date}",
+  "@timetableExpired": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "exportFavorites": "Export favorites",
+  "exportFavoritesSub": "Share or copy your favorite stops",
+  "importFavorites": "Import favorites",
+  "importFavoritesSub": "Paste a list exported from this app",
+  "favoritesExportText": "Buses de Salamanca favorites: {stops}",
+  "@favoritesExportText": {
+    "placeholders": {
+      "stops": {
+        "type": "String"
+      }
+    }
+  },
+  "noFavoritesToExport": "No favorites to export yet",
+  "copy": "Copy",
+  "share": "Share",
+  "copied": "Copied",
+  "importHint": "Paste the list here",
+  "importAdd": "Add",
+  "importReplace": "Replace",
+  "importFound": "Stops found: {stops}",
+  "@importFound": {
+    "placeholders": {
+      "stops": {
+        "type": "String"
+      }
+    }
+  },
+  "importNone": "No stop numbers found",
+  "importDone": "Favorites: {count}",
+  "@importDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "about": "About",
+  "version": "Version {version}",
+  "@version": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "author": "Author",
+  "unofficial": "Unofficial app, not affiliated with Salamanca de Transportes, Avanza or the Ministry of Transport.",
+  "aiDisclaimerTitle": "Made with AI",
+  "aiDisclaimer": "This app was written with the help of an AI assistant (Claude, by Anthropic). Times, routes and estimates can be wrong: when it matters, check the screen at the stop.",
+  "dataSources": "Data sources",
+  "sourceLive": "Live times and positions: Salamanca de Transportes.",
+  "sourceTimetable": "Scheduled times: official timetable from Spain's National Access Point (nap.transportes.gob.es), processed for this app.",
+  "sourceMetro": "Metropolitan timetables: Avanza.",
+  "softwareTitle": "Software",
+  "softwareText": "Built with Flutter. Maps with flutter_map and OpenStreetMap (© OpenStreetMap contributors).",
+  "licenses": "Open-source licences"
+}

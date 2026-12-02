@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../widgets/auto_refresh.dart';
 import '../widgets/bus_map.dart';
@@ -61,7 +62,9 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
         title: Row(children: [
           LineBadge(widget.lineRef, size: 34),
           const SizedBox(width: 12),
-          Expanded(child: Text(line?.name ?? 'Line ${widget.lineRef}', maxLines: 2, overflow: TextOverflow.ellipsis)),
+          Expanded(
+            child: Text(line?.name ?? context.t.lineNumber(widget.lineRef), maxLines: 2, overflow: TextOverflow.ellipsis),
+          ),
         ]),
       ),
       body: FutureBuilder<LineRoute>(
@@ -195,7 +198,7 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
               showSelectedIcon: false,
               segments: [
                 for (final (i, d) in dirs.indexed)
-                  ButtonSegment(value: i, label: Text('To ${d.destination}', overflow: TextOverflow.ellipsis)),
+                  ButtonSegment(value: i, label: Text(context.t.toDestination(d.destination), overflow: TextOverflow.ellipsis)),
               ],
               selected: {_direction.clamp(0, 1)},
               onSelectionChanged: (sel) => setState(() => _direction = sel.first),
@@ -217,9 +220,9 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Text(
             dirs.isEmpty
-                ? '${route.stops.length} stops (both directions) · ${_vehicles.length} buses running'
-                : '${dirs[_direction.clamp(0, dirs.length - 1)].name} · ${ordered.length} stops · '
-                    '${_vehicles.length} buses running',
+                ? context.t.lineSummaryBoth(route.stops.length, _vehicles.length)
+                : context.t.lineSummaryDir(
+                    dirs[_direction.clamp(0, dirs.length - 1)].name, ordered.length, _vehicles.length),
             style: muted,
           ),
         ),
@@ -231,7 +234,7 @@ class _LinePageState extends State<LinePage> with AutoRefresh {
         if (split.other.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text('Other stops on this line', style: muted),
+            child: Text(context.t.otherStops, style: muted),
           ),
           for (final s in split.other) stopTile(s),
         ],

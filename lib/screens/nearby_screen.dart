@@ -4,6 +4,8 @@ import 'package:latlong2/latlong.dart';
 
 import '../app_state.dart';
 import '../format.dart';
+import '../i18n.dart';
+import '../location.dart';
 import '../metro.dart';
 import '../models.dart';
 import '../widgets/auto_refresh.dart';
@@ -40,7 +42,8 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
   LatLng? _origin;
   bool _manual = false;
   bool _locating = false;
-  String? _notice;
+  /// Why the user's position couldn't be used, until dismissed.
+  LocationProblem? _notice;
   bool _mapReady = false;
   List<Vehicle> _vehicles = const [];
 
@@ -87,7 +90,7 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
     final found = result.position;
     setState(() {
       _locating = false;
-      _notice = found == null ? '${result.problem}. Tap the map to pick a spot.' : null;
+      _notice = found == null ? result.problem ?? LocationProblem.failed : null;
       _manual = found == null;
       _origin = found ?? _origin ?? salamancaCenter;
     });
@@ -147,11 +150,11 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Nearby'),
+        title: Text(context.t.tabNearby),
         actions: [
           const StopSearchButton(),
           IconButton(
-            tooltip: 'My location',
+            tooltip: context.t.myLocation,
             onPressed: _locating ? null : _locate,
             icon: const Icon(Icons.my_location),
           ),
@@ -227,18 +230,18 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
         const ServerOutageNotice(),
         if (_notice != null)
           MaterialBanner(
-            content: Text(_notice!),
+            content: Text(context.t.pickSpotHint(_notice!.describe(context.t))),
             leading: const Icon(Icons.location_off),
-            actions: [TextButton(onPressed: () => setState(() => _notice = null), child: const Text('OK'))],
+            actions: [TextButton(onPressed: () => setState(() => _notice = null), child: Text(context.t.ok))],
           ),
         if (_manual && _notice == null && _origin != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Text('Showing stops around the point you picked on the map',
+            child: Text(context.t.pickedPointNotice,
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
           ),
         if (_origin == null && !_locating)
-          const MessageView(icon: Icons.near_me, title: 'Finding stops near you…'),
+          MessageView(icon: Icons.near_me, title: context.t.findingStops),
         for (final (stop, dist) in nearby)
           ListTile(
             onTap: () => openStop(context, stop.ref),
@@ -246,7 +249,7 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(formatDistance(dist), style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold)),
-                Text(formatWalk(dist), style: theme.textTheme.labelSmall),
+                Text(formatWalk(context.t, dist), style: theme.textTheme.labelSmall),
               ],
             ),
             title: Text(stop.name),
@@ -259,7 +262,7 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
         if (metro.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-            child: Text('Metropolitan stops · timetable only',
+            child: Text(context.t.metroStopsHeader,
                 style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
           ),
         for (final (place, dist) in metro)
@@ -269,7 +272,7 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(formatDistance(dist), style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold)),
-                Text(formatWalk(dist), style: theme.textTheme.labelSmall),
+                Text(formatWalk(context.t, dist), style: theme.textTheme.labelSmall),
               ],
             ),
             title: Text(place.name),

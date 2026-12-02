@@ -1,3 +1,7 @@
+import 'package:intl/intl.dart';
+
+import 'l10n/app_localizations.dart';
+
 /// Lower-cases and strips Spanish accents so "jose" finds "José".
 String foldText(String s) {
   const from = 'áàäâéèëêíìïîóòöôúùüûñç';
@@ -22,40 +26,41 @@ String formatClock(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
 
 String formatClockSeconds(DateTime t) => '${formatClock(t)}:${_two(t.second)}';
 
-const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-/// "today", "tomorrow" or a short weekday name for [t], relative to [now].
-String formatDay(DateTime t, DateTime now) {
-  final days = DateTime(t.year, t.month, t.day).difference(DateTime(now.year, now.month, now.day)).inDays;
-  if (days == 0) return 'today';
-  if (days == 1) return 'tomorrow';
-  return _weekdays[t.weekday - 1];
+/// "today", "tomorrow" or a short weekday name for [time], relative to [now].
+String formatDay(AppLocalizations t, DateTime time, DateTime now) {
+  final days = DateTime(time.year, time.month, time.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+  if (days == 0) return t.today;
+  if (days == 1) return t.tomorrow;
+  return DateFormat.E(t.localeName).format(time);
 }
 
 /// "09:35", "tomorrow 07:00" or "Sun 00:00".
-String formatDayClock(DateTime t, DateTime now) {
-  final day = formatDay(t, now);
-  return day == 'today' ? formatClock(t) : '$day ${formatClock(t)}';
+String formatDayClock(AppLocalizations t, DateTime time, DateTime now) {
+  final day = formatDay(t, time, now);
+  return day == t.today ? formatClock(time) : '$day ${formatClock(time)}';
 }
+
+/// "1 Dec 2026" in the app's language.
+String formatDate(AppLocalizations t, DateTime day) => DateFormat.yMMMd(t.localeName).format(day);
 
 /// Time to arrival: "Arriving", "in 4 min", or "at 09:15" when far away.
-String formatEta(DateTime expected, DateTime now) {
+String formatEta(AppLocalizations t, DateTime expected, DateTime now) {
   final seconds = expected.difference(now).inSeconds;
-  if (seconds <= 30) return 'Arriving';
+  if (seconds <= 30) return t.etaArriving;
   final minutes = (seconds / 60).round();
-  if (minutes >= 60) return 'at ${formatClock(expected)}';
-  return 'in $minutes min';
+  if (minutes >= 60) return t.etaAt(formatClock(expected));
+  return t.etaIn(minutes);
 }
 
-String? formatDelay(Duration? delay) {
+String? formatDelay(AppLocalizations t, Duration? delay) {
   if (delay == null) return null;
   final m = delay.inMinutes;
-  if (m == 0) return 'on time';
-  return m > 0 ? '$m min late' : '${-m} min early';
+  if (m == 0) return t.onTime;
+  return m > 0 ? t.minLate(m) : t.minEarly(-m);
 }
 
 /// Walking time at roughly 4.8 km/h.
-String formatWalk(num meters) {
+String formatWalk(AppLocalizations t, num meters) {
   final minutes = (meters / 80).ceil();
-  return minutes <= 1 ? '1 min walk' : '$minutes min walk';
+  return t.walk(minutes < 1 ? 1 : minutes);
 }
