@@ -84,6 +84,7 @@ class Arrival {
     this.bearing,
     this.aimed,
     this.scheduled = false,
+    this.passed = false,
   });
 
   final String lineRef;
@@ -108,6 +109,20 @@ class Arrival {
 
   /// From the timetable, not a tracked bus: no position, distance or delay.
   final bool scheduled;
+
+  /// Already gone by the stop, lately; [expected] is about when.
+  final bool passed;
+
+  /// This trip as one that went by the stop at [at].
+  Arrival wentBy(DateTime at) => Arrival(
+        lineRef: lineRef,
+        lineName: lineName,
+        expected: at,
+        vehicleId: '',
+        directionName: directionName,
+        aimed: aimed,
+        passed: true,
+      );
 
   /// Same line and destination, whatever the spelling ("Gran Via", "Gran Vía").
   String get directionKey => '$lineRef|${foldText(destination).replaceAll(RegExp(r'[^a-z0-9]'), '')}';
@@ -139,9 +154,10 @@ class Arrival {
     );
   }
 
-  /// Metres from "1033" (the API since late 2026), "1367 m" or "1,4 km".
+  /// Metres from "1033" (the API since late 2026), "1367 m" or "1,4 km";
+  /// negative ("-11") just after the bus has gone past the stop.
   static int? _parseDistance(Object? v) {
-    final m = RegExp(r'^\s*([\d.,]+)\s*(km|m)?\s*$', caseSensitive: false)
+    final m = RegExp(r'^\s*(-?[\d.,]+)\s*(km|m)?\s*$', caseSensitive: false)
         .firstMatch('${v ?? ''}');
     if (m == null) return null;
     final value = double.tryParse(m.group(1)!.replaceAll(',', '.'));

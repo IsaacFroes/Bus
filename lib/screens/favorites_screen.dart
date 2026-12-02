@@ -68,8 +68,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutoRefresh {
     setState(() => _loading = true);
     await Future.wait(refs.map((ref) async {
       try {
-        _arrivals[ref] = await app.api.fetchArrivals(ref);
+        final list = _arrivals[ref] = await app.api.fetchArrivals(ref);
         _errors.remove(ref);
+        await app.checkPassed(ref, list);
       } catch (e) {
         _errors[ref] = e;
       }
@@ -205,7 +206,7 @@ class _FavoriteCard extends StatelessWidget {
       final app = AppScope.of(context);
       body = LineArrivalsList(
         // Live buses, plus timetabled ones the live feed doesn't list.
-        arrivals: app.withSchedule(stopRef, arrivals!),
+        arrivals: app.arrivalsAt(stopRef, arrivals!),
         servedLines: regularLines,
         now: DateTime.now(),
         horizonMinutes: app.lookAheadMinutes,

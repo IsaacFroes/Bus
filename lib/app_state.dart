@@ -16,9 +16,10 @@ import 'schedule.dart';
 
 /// App-wide state: the line/stop catalog and the user's favorite stops.
 class AppState extends ChangeNotifier {
-  AppState({BusApi? api, BusFollower? follower})
+  AppState({BusApi? api, BusFollower? follower, DateTime Function()? clock})
       : api = api ?? BusApi(),
-        follower = follower ?? BusFollower() {
+        follower = follower ?? BusFollower(),
+        clock = clock ?? DateTime.now {
     this.follower.addListener(notifyListeners);
   }
 
@@ -99,32 +100,173 @@ class AppState extends ChangeNotifier {
   /// How far ahead scheduled times are added to a stop's live arrivals.
   static const scheduleWindow = Duration(minutes: 90);
 
-  bool get hasScheduleToday => showSchedule && (schedule?.covers(DateTime.now()) ?? false);
+  /// The time, for the timetable (tests set it).
+  final DateTime Function() clock;
 
-  /// Live buses seen at each stop lately, so a trip that has passed doesn't
-  /// come back as a scheduled one once it drops out of the live list.
-  final Map<String, Map<String, (Arrival, DateTime)>> _seenLive = {};
+  bool get hasScheduleToday => showSchedule && (schedule?.covers(clock()) ?? false);
+
+  /// Trips seen going past each stop lately ("line|timetabled time" -> the
+  /// trip, and when it was seen), so they don't come back as scheduled buses
+  /// once they leave the live list.
+  final Map<String, Map<String, (Arrival, DateTime)>> _passed = {};
+
+  /// Arrivals at stops further along ([checkPassed]) by "stop|line", kept for
+  /// 30 seconds and shared by the stops before them.
+  final Map<String, (DateTime, Future<List<Arrival>>)> _listsAhead = {};
+
+  Map<String, (Arrival, DateTime)> _passedAt(String stopRef, DateTime now) {
+    final passed = _passed.putIfAbsent(stopRef, () => {});
+    passed.removeWhere((_, entry) => now.difference(entry.$2) > const Duration(hours: 3));
+    return passed;
+  }
+
+  /// Whether a live bus is close enough that, once it leaves the list, it
+  /// has gone past the stop: the feed lists buses until they reach it (and a
+  /// moment after, at a negative distance).
+  static bool _reached(Arrival a, DateTime now) {
+    final d = a.distanceMeters;
+    return d != null ? d <= 300 : !a.expected.isAfter(now.add(const Duration(minutes: 1)));
+  }
 
   /// How far ahead a stop's list reaches, in minutes.
   int get lookAheadMinutes => hasScheduleToday ? scheduleWindow.inMinutes : BusApi.arrivalsHorizonMinutes;
 
-  /// [live] arrivals at [stopRef] (optionally only [line]'s) plus timetabled
-  /// buses that aren't live: further ahead than the live feed reaches, or not
-  /// tracked yet. During a server outage these are all there is.
-  List<Arrival> withSchedule(String stopRef, List<Arrival> live, {String? line}) {
-    final timetable = schedule;
-    if (timetable == null || !showSchedule) return live;
-    final now = DateTime.now();
-    final seen = _seenLive.putIfAbsent(stopRef, () => {});
-    seen.removeWhere((_, entry) => now.difference(entry.$2) > const Duration(hours: 3));
+  /// How long a bus that went by stays in its stop's list, as gone.
+  static const passedShown = Duration(minutes: 5);
+
+  /// What a stop's list shows, from its [live] arrivals (optionally only
+  /// [line]'s): buses that went by in the last [passedShown] (first, as
+  /// [Arrival.passed]), the live ones still coming, and timetabled buses that
+  /// aren't live: further ahead than the live feed reaches, or not tracked
+  /// yet. During a server outage the timetable is all there is.
+  List<Arrival> arrivalsAt(String stopRef, List<Arrival> live, {String? line}) {
+    final now = clock();
+    final passed = _passedAt(stopRef, now);
     for (final a in live) {
-      if (a.aimed != null) seen['${a.lineRef}|${a.aimed}'] = (a, now);
+      if (a.aimed != null && _reached(a, now)) passed['${a.lineRef}|${a.aimed}'] = (a, now);
     }
-    final scheduled = [
-      for (final a in timetable.at(stopRef, now, now.add(scheduleWindow)))
-        if (line == null || a.lineRef == line) a,
-    ];
-    return mergeSchedule(live, scheduled, seen: [for (final e in seen.values) e.$1], now: now);
+    // The feed keeps a bus for a moment after it leaves, behind the stop.
+    final coming = [for (final a in live) if ((a.distanceMeters ?? 0) >= -20) a];
+    final timetable = schedule;
+    final ahead = timetable == null || !showSchedule
+        ? coming
+        : mergeSchedule(
+            coming,
+            [
+              for (final a in timetable.at(stopRef, now, now.add(scheduleWindow)))
+                if (line == null || a.lineRef == line) a,
+            ],
+            passed: [for (final e in passed.values) e.$1],
+            now: now,
+          );
+    return [..._wentBy(passed, coming, now, line), ...ahead];
+  }
+
+  /// The last bus per line and destination that went by in the last
+  /// [passedShown], as [Arrival.passed].
+  List<Arrival> _wentBy(Map<String, (Arrival, DateTime)> passed, List<Arrival> coming, DateTime now, String? line) {
+    final latest = <String, Arrival>{};
+    for (final (trip, at) in passed.values) {
+      if (now.difference(at) > passedShown || (line != null && trip.lineRef != line)) continue;
+      if (_sameTrip(trip, coming)) continue;
+      final shown = latest[trip.directionKey];
+      if (shown == null || at.isAfter(shown.expected)) latest[trip.directionKey] = trip.wentBy(at);
+    }
+    return latest.values.toList()..sort((a, b) => a.expected.compareTo(b.expected));
+  }
+
+  /// Whether [trips] has [trip]'s line timetabled within 2 minutes of it.
+  static bool _sameTrip(Arrival trip, Iterable<Arrival> trips) => trips.any((b) =>
+      b.lineRef == trip.lineRef &&
+      b.aimed != null &&
+      trip.aimed != null &&
+      b.aimed!.difference(trip.aimed!).inSeconds.abs() <= 120);
+
+  /// Looks for timetabled buses due at [stopRef] within [earlyMargin] that
+  /// aren't in its [live] list because they already went by, early: a stop
+  /// up to that far along their route ([BusSchedule.ahead]) lists them
+  /// closer to it than [stopRef] is. One request per line (optionally only
+  /// [line]), and only while such a bus is due or just was. [arrivalsAt] then
+  /// shows them as gone.
+  Future<void> checkPassed(String stopRef, List<Arrival> live, {String? line}) async {
+    final timetable = schedule;
+    if (timetable == null || !hasScheduleToday) return;
+    final now = clock();
+    final passed = _passedAt(stopRef, now);
+    // Also ones timetabled a moment ago, to tell that they went by.
+    final lines = {
+      for (final s in timetable.at(stopRef, now.subtract(passedShown), now.add(earlyMargin)))
+        if ((line == null || s.lineRef == line) &&
+            !_sameTrip(s, live) &&
+            !_sameTrip(s, [for (final e in passed.values) e.$1]))
+          s.lineRef,
+    };
+    if (lines.isEmpty) return;
+    await Future.wait([
+      for (final ahead in timetable.ahead(stopRef))
+        if (lines.contains(ahead.lineRef)) _checkAhead(timetable, stopRef, ahead, passed, now),
+    ]);
+  }
+
+  Future<void> _checkAhead(
+    BusSchedule timetable,
+    String stopRef,
+    StopAhead ahead,
+    Map<String, (Arrival, DateTime)> passed,
+    DateTime now,
+  ) async {
+    // Straight lines between consecutive stops are never longer than the
+    // road, so a bus closer than this to the stop ahead is past [stopRef].
+    double? gap;
+    for (final path in ahead.paths) {
+      var length = 0.0;
+      for (var i = 0; i + 1 < path.length; i++) {
+        final a = stop(path[i]), b = stop(path[i + 1]);
+        if (a == null || b == null) return;
+        length += distanceMeters(a.position, b.position);
+      }
+      if (gap == null || length < gap) gap = length;
+    }
+    if (gap == null) return;
+    final List<Arrival> buses;
+    try {
+      buses = await _listAhead(ahead.stopRef, ahead.lineRef, now);
+    } catch (_) {
+      return; // Best effort: the timetable rules still apply without it.
+    }
+    for (final bus in buses) {
+      final d = bus.distanceMeters, aimed = bus.aimed;
+      if (d == null || aimed == null || d >= gap) continue;
+      final time = timetable.earlierCall(bus.lineRef, stopRef, ahead.stopRef, aimed);
+      if (time == null) continue;
+      final trip = Arrival(
+        lineRef: bus.lineRef,
+        lineName: bus.lineName,
+        expected: time,
+        aimed: time,
+        vehicleId: bus.vehicleId,
+        directionName: bus.directionName,
+      );
+      // Seen going by already, at a better known time.
+      if (_sameTrip(trip, [for (final e in passed.values) e.$1])) continue;
+      // About when it went by: the share of the way to the stop ahead it has
+      // covered, of the minutes the timetable gives that stretch.
+      final share = (1 - d / gap).clamp(0.0, 1.0);
+      passed['${bus.lineRef}|$time'] = (trip, now.subtract(aimed.difference(time) * share));
+    }
+  }
+
+  Future<List<Arrival>> _listAhead(String stopRef, String line, DateTime now) {
+    _listsAhead.removeWhere((_, entry) => now.difference(entry.$1) > const Duration(minutes: 1));
+    final key = '$stopRef|$line';
+    final cached = _listsAhead[key];
+    if (cached != null && now.difference(cached.$1) < const Duration(seconds: 30)) return cached.$2;
+    final future = api.fetchArrivals(stopRef, line: line);
+    _listsAhead[key] = (now, future);
+    future.then((_) {}, onError: (_) {
+      if (identical(_listsAhead[key]?.$2, future)) _listsAhead.remove(key);
+    });
+    return future;
   }
 
   /// Metropolitan lines (scheduled only), bundled with the app.

@@ -97,13 +97,13 @@ void main() {
     );
     final at = DateTime(2026, 12, 1, 7, 35);
     expect(mergeSchedule([next], [scheduledAt(40)], now: at), [next]);
-    // With no later bus live, having seen the 07:40 one live is enough.
+    // With no later bus live, having seen the 07:40 one go by is enough.
     final passed = live('10', DateTime(2026, 12, 1, 7, 40), to: 'Puente Ladrillo');
-    expect(mergeSchedule([], [scheduledAt(40), scheduledAt(50)], seen: [passed], now: at).map((a) => a.expected.minute),
+    expect(mergeSchedule([], [scheduledAt(40), scheduledAt(50)], passed: [passed], now: at).map((a) => a.expected.minute),
         [50]);
   });
 
-  test('a scheduled bus more than 10 minutes away is never taken as passed', () {
+  test('a later live bus hides an earlier scheduled one only in its last 10 minutes', () {
     final scheduled = Arrival(
       lineRef: '10',
       lineName: '',
@@ -114,16 +114,31 @@ void main() {
       scheduled: true,
     );
     final next = live('10', DateTime(2026, 12, 1, 8), to: 'Puente Ladrillo');
-    final lost = live('10', DateTime(2026, 12, 1, 7, 40), to: 'Puente Ladrillo');
-    // At 07:20 the 07:40 bus can't have gone by yet, even with the 08:00 one
-    // live, or after the live feed listed it once and then lost it.
+    // At 07:20 the 07:40 bus may just not be tracked: buses don't run
+    // 20 minutes early.
     final early = DateTime(2026, 12, 1, 7, 20);
     expect(mergeSchedule([next], [scheduled], now: early), [scheduled, next]);
-    expect(mergeSchedule([], [scheduled], seen: [lost], now: early), [scheduled]);
-    // From 07:30 it may have: buses run up to 10 minutes early.
-    final later = DateTime(2026, 12, 1, 7, 30);
-    expect(mergeSchedule([next], [scheduled], now: later), [next]);
-    expect(mergeSchedule([], [scheduled], seen: [lost], now: later), isEmpty);
+    // From 07:30 it has most likely gone by, ahead of the 08:00 one.
+    expect(mergeSchedule([next], [scheduled], now: DateTime(2026, 12, 1, 7, 30)), [next]);
+    // Seen going by, it goes whatever the time.
+    final gone = live('10', DateTime(2026, 12, 1, 7, 40), to: 'Puente Ladrillo');
+    expect(mergeSchedule([], [scheduled], passed: [gone], now: early), isEmpty);
+  });
+
+  test('the stop ahead and the trip found there', () {
+    final s = tiny();
+    // From "a", "c" is the furthest stop within 10 minutes.
+    final ahead = s.ahead('a').single;
+    expect((ahead.lineRef, ahead.stopRef), ('4', 'c'));
+    expect(ahead.paths, [
+      ['a', 'b', 'c'],
+    ]);
+    // The trip timetabled at "c" at 07:10 was at "a" at 07:00 and at "b" at 07:05.
+    expect(s.earlierCall('4', 'a', 'c', DateTime(2026, 12, 1, 7, 10)), DateTime(2026, 12, 1, 7));
+    expect(s.earlierCall('4', 'b', 'c', DateTime(2026, 12, 1, 7, 10)), DateTime(2026, 12, 1, 7, 5));
+    // The 23:50 trip reaches "c" after midnight.
+    expect(s.earlierCall('4', 'b', 'c', DateTime(2026, 12, 2)), DateTime(2026, 12, 1, 23, 55));
+    expect(s.earlierCall('4', 'b', 'c', DateTime(2026, 12, 1, 9)), isNull);
   });
 
   test('a scheduled bus behind a late live one runs late too', () {

@@ -51,7 +51,7 @@ void main() {
       Arrival(lineRef: '4', lineName: '', expected: now.add(const Duration(minutes: 5)), vehicleId: '1', directionName: 'X'),
     ];
     state.setShowSchedule(false);
-    expect(state.withSchedule('101', live), live);
+    expect(state.arrivalsAt('101', live), live);
     expect(state.hasScheduleToday, isFalse);
     expect((await SharedPreferences.getInstance()).getBool('showSchedule'), isFalse);
   });

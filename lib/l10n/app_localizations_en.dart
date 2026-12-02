@@ -647,4 +647,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get licenses => 'Open-source licences';
+
+  @override
+  String get passed => 'Gone by';
+
+  @override
+  String passedAgo(int minutes) {
+    return '$minutes min ago';
+  }
+
+  @override
+  String get passedJustNow => 'Just now';
+
+  @override
+  String oneWentByAgo(int minutes) {
+    return 'one went by $minutes min ago';
+  }
+
+  @override
+  String get oneWentByNow => 'one just went by';
 }

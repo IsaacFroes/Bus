@@ -65,10 +65,26 @@ How it shows on a stop page and in Favorites:
 - **Lateness:** a scheduled bus inherits the delay of late live buses ahead of it in the same
   direction.
 - **Outages:** the timetable still shows when the live server sends nothing.
-- **Passed buses:** a scheduled bus isn't shown again once its trip has been seen live, or once a
-  later trip in the same direction is live (it would be ahead of that one). Both apply only from
-  10 minutes before its timetabled time, as buses run up to that early. Before then it stays, in
-  case the live feed just lost it.
+- **Passed buses:** buses often run early (line 10 at stop 39 passes 2 to 9 minutes before its
+  timetabled time), so a timetabled bus may already have gone. The app hides it when:
+  - it was live at the stop until it reached it. The feed lists a bus until it gets there, and
+    a moment after at a negative distance. A bus that drops out further away may just have been
+    lost by the feed, so its timetable entry stays.
+  - it's already past the stop. For timetabled buses due within 10 minutes that aren't live,
+    the app asks for that line's buses at a stop up to 10 minutes further along the route
+    (`BusSchedule.ahead`). There, each bus reports its road distance to that stop and its
+    timetabled time, which identifies its trip (`BusSchedule.earlierCall`). If a bus is closer
+    to that stop than the sum of straight lines between the stops in between, it's past yours.
+    That's one request per line, kept for 30 seconds and shared between stops, and none once
+    the bus is found. Checked live on 2 Dec 2026 at 14:00 on 7 busy stops: every bus found this
+    way was 200 to 950 m past the stop.
+  - a later trip in the same direction is live, and it's within 10 minutes of its timetabled
+    time (it would be ahead of that bus). This is a fallback for buses the feed never tracks.
+
+  A bus known to have gone by (either of the first two ways) stays in the stop's list for 5
+  minutes as "Gone by · 2 min ago". Favorites show "one went by 2 min ago" under the next bus.
+  The stop ahead also tells this after reopening the app, so it covers trips timetabled up to 5
+  minutes ago as well. The time is estimated from how far along the bus is.
 - **Settings:** the "Show timetable times" switch turns all of this off.
 
 **Real times vs the timetable.** At some stops the timetable is off from reality. For example,

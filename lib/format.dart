@@ -52,6 +52,13 @@ String formatEta(AppLocalizations t, DateTime expected, DateTime now) {
   return t.etaIn(minutes);
 }
 
+/// "2 min ago", or "Just now" within the first minute, for a bus that went
+/// by at [at].
+String formatAgo(AppLocalizations t, DateTime at, DateTime now) {
+  final minutes = now.difference(at).inMinutes;
+  return minutes < 1 ? t.passedJustNow : t.passedAgo(minutes);
+}
+
 String? formatDelay(AppLocalizations t, Duration? delay) {
   if (delay == null) return null;
   final m = delay.inMinutes;

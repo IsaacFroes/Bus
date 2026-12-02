@@ -171,5 +171,10 @@
   "sourceMetro": "Horários metropolitanos: Avanza.",
   "softwareTitle": "Software",
   "softwareText": "Feito com Flutter. Mapas com flutter_map e OpenStreetMap (© colaboradores do OpenStreetMap).",
-  "licenses": "Licenças de código aberto"
+  "licenses": "Licenças de código aberto",
+  "passed": "Já passou",
+  "passedAgo": "há {minutes} min",
+  "passedJustNow": "Agora mesmo",
+  "oneWentByAgo": "passou um há {minutes} min",
+  "oneWentByNow": "acabou de passar um"
 }

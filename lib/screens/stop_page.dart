@@ -71,6 +71,9 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
         _error = null;
         _updated = DateTime.now();
       });
+      // Then drop timetabled buses that went by early, once that's known.
+      await AppScope.of(context, listen: false).checkPassed(widget.stopRef, list);
+      if (mounted) setState(() {});
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {
@@ -228,7 +231,7 @@ class _StopPageState extends State<StopPage> with AutoRefresh {
     final now = DateTime.now();
     final app = AppScope.of(context);
     // Live buses, plus timetabled ones the live feed doesn't list.
-    final arrivals = app.withSchedule(widget.stopRef, _visibleArrivals, line: _lineFilter);
+    final arrivals = app.arrivalsAt(widget.stopRef, _visibleArrivals, line: _lineFilter);
     final follower = app.follower;
     final lines = stop?.lines ?? const <String>[];
     // Where each line heads from this stop, for the filter chips.
@@ -340,8 +343,12 @@ class StopQuickSheet extends StatefulWidget {
 }
 
 class _StopQuickSheetState extends State<StopQuickSheet> {
-  late final Future<List<Arrival>> _future =
-      AppScope.of(context, listen: false).api.fetchArrivals(widget.stopRef, line: widget.lineRef);
+  late final Future<List<Arrival>> _future = () async {
+    final app = AppScope.of(context, listen: false);
+    final list = await app.api.fetchArrivals(widget.stopRef, line: widget.lineRef);
+    await app.checkPassed(widget.stopRef, list, line: widget.lineRef);
+    return list;
+  }();
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +388,7 @@ class _StopQuickSheetState extends State<StopQuickSheet> {
                     child: Center(child: CircularProgressIndicator()),
                   );
                 }
-                final list = app.withSchedule(widget.stopRef, snap.data!, line: widget.lineRef).take(3).toList();
+                final list = app.arrivalsAt(widget.stopRef, snap.data!, line: widget.lineRef).take(3).toList();
                 if (list.isEmpty) return Text(context.t.noBusesOfLineIn(context.t.minutesSpan(app.lookAheadMinutes)));
                 final now = DateTime.now();
                 return Column(children: [for (final a in list) ArrivalTile(arrival: a, now: now)]);

@@ -563,5 +563,24 @@
   "sourceMetro": "Metropolitan timetables: Avanza.",
   "softwareTitle": "Software",
   "softwareText": "Built with Flutter. Maps with flutter_map and OpenStreetMap (© OpenStreetMap contributors).",
-  "licenses": "Open-source licences"
+  "licenses": "Open-source licences",
+  "passed": "Gone by",
+  "passedAgo": "{minutes} min ago",
+  "@passedAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "passedJustNow": "Just now",
+  "oneWentByAgo": "one went by {minutes} min ago",
+  "@oneWentByAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "oneWentByNow": "one just went by"
 }

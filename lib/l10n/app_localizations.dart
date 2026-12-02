@@ -1131,6 +1131,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open-source licences'**
   String get licenses;
+
+  /// No description provided for @passed.
+  ///
+  /// In en, this message translates to:
+  /// **'Gone by'**
+  String get passed;
+
+  /// No description provided for @passedAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min ago'**
+  String passedAgo(int minutes);
+
+  /// No description provided for @passedJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Just now'**
+  String get passedJustNow;
+
+  /// No description provided for @oneWentByAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'one went by {minutes} min ago'**
+  String oneWentByAgo(int minutes);
+
+  /// No description provided for @oneWentByNow.
+  ///
+  /// In en, this message translates to:
+  /// **'one just went by'**
+  String get oneWentByNow;
 }
 
 class _AppLocalizationsDelegate

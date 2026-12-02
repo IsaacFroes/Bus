@@ -6,7 +6,7 @@ import '../i18n.dart';
 import '../models.dart';
 import 'line_badge.dart';
 
-/// Bold ETA text in the accent colour.
+/// Bold ETA text in the accent colour; "2 min ago" for a bus that went by.
 class EtaText extends StatelessWidget {
   const EtaText(this.arrival, {super.key, required this.now, this.style});
 
@@ -17,19 +17,20 @@ class EtaText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Timetabled, not tracked, or gone: shown muted.
+    final muted = arrival.scheduled || arrival.passed;
     return Text(
-      formatEta(context.t, arrival.expected, now),
+      arrival.passed ? formatAgo(context.t, arrival.expected, now) : formatEta(context.t, arrival.expected, now),
       style: (style ?? theme.textTheme.titleMedium)?.copyWith(
-        fontWeight: arrival.scheduled ? FontWeight.w500 : FontWeight.bold,
-        // Timetabled, not tracked: shown muted.
-        color: arrival.scheduled ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.primary,
+        fontWeight: muted ? FontWeight.w500 : FontWeight.bold,
+        color: muted ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.primary,
       ),
     );
   }
 }
 
-/// "1.4 km away", a highlighted "At the stop", or "Scheduled" for a bus from
-/// the timetable.
+/// "1.4 km away", a highlighted "At the stop", "Scheduled" for a bus from
+/// the timetable, or "Gone by".
 class BusDistanceText extends StatelessWidget {
   const BusDistanceText(this.arrival, {super.key, this.extra});
 
@@ -41,9 +42,11 @@ class BusDistanceText extends StatelessWidget {
     final theme = Theme.of(context);
     final t = context.t;
     final d = arrival.distanceMeters;
-    final atStop = d != null && d <= 30;
+    final atStop = !arrival.passed && d != null && d <= 30;
     final text = [
-      if (arrival.scheduled)
+      if (arrival.passed)
+        t.passed
+      else if (arrival.scheduled)
         t.scheduled
       else if (atStop)
         t.atTheStop
@@ -87,9 +90,10 @@ class ArrivalTile extends StatelessWidget {
     final theme = Theme.of(context);
     final delay = formatDelay(context.t, arrival.delay);
     return ListTile(
-      // A scheduled bus has no position to show or vehicle to follow.
-      onTap: arrival.scheduled ? null : onTap,
-      onLongPress: arrival.scheduled ? null : onLongPress,
+      // A scheduled bus or one gone by has no position to show or vehicle
+      // to follow.
+      onTap: arrival.scheduled || arrival.passed ? null : onTap,
+      onLongPress: arrival.scheduled || arrival.passed ? null : onLongPress,
       leading: LineBadge(arrival.lineRef, size: 36),
       title: Text(arrival.destination, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: BusDistanceText(arrival, extra: delay),
@@ -126,7 +130,7 @@ class LineArrivalsList extends StatelessWidget {
     this.horizonMinutes = BusApi.arrivalsHorizonMinutes,
   });
 
-  /// Live and scheduled ([Arrival.scheduled]) buses.
+  /// Live, scheduled ([Arrival.scheduled]) and gone ([Arrival.passed]) buses.
   final List<Arrival> arrivals;
 
   /// Regular lines that serve the stop; ones with no buses coming are listed.
@@ -135,6 +139,49 @@ class LineArrivalsList extends StatelessWidget {
 
   /// How far ahead [arrivals] reach.
   final int horizonMinutes;
+
+  /// One line and destination: the next bus, then the one after it or, if
+  /// one just went by, when.
+  Widget _group(BuildContext context, List<Arrival> group, TextStyle? muted) {
+    final theme = Theme.of(context);
+    final t = context.t;
+    final gone = group.where((a) => a.passed).lastOrNull;
+    final coming = group.where((a) => !a.passed).toList();
+    final next = coming.firstOrNull ?? gone!;
+    final String? below;
+    if (gone != null && coming.isNotEmpty) {
+      final minutes = now.difference(gone.expected).inMinutes;
+      below = minutes < 1 ? t.oneWentByNow : t.oneWentByAgo(minutes);
+    } else if (coming.length > 1) {
+      final then = formatEta(t, coming[1].expected, now);
+      below = coming[1].scheduled ? t.thenEtaScheduled(then) : t.thenEta(then);
+    } else {
+      below = null;
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(width: 44, child: Align(alignment: Alignment.centerLeft, child: LineBadge(next.lineRef))),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(next.destination, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
+              BusDistanceText(next),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              EtaText(next, now: now),
+              if (below != null) Text(below, style: muted),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -152,37 +199,7 @@ class LineArrivalsList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final group in groups.values)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                SizedBox(width: 44, child: Align(alignment: Alignment.centerLeft, child: LineBadge(group.first.lineRef))),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(group.first.destination,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium),
-                    BusDistanceText(group.first),
-                  ]),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    EtaText(group.first, now: now),
-                    if (group.length > 1)
-                      Text(
-                        group[1].scheduled
-                            ? t.thenEtaScheduled(formatEta(t, group[1].expected, now))
-                            : t.thenEta(formatEta(t, group[1].expected, now)),
-                        style: muted,
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+        for (final group in groups.values) _group(context, group, muted),
         if (groups.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
