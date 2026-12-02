@@ -230,10 +230,10 @@ Updating ([lib/updates.dart](lib/updates.dart), [AppUpdater.kt](android/app/src/
 1. The first time, Android asks to let the app install apps ("Install unknown apps"), and on
    Android 13+ to send notifications. After allowing, tap Update again.
 2. The APK downloads straight into an Android install session, with the progress in the strip.
-3. Android installs it. The first update asks to confirm ("Update this app?"), because the app
-   was first installed from a browser or file manager. After that the app is the one that
-   installed itself, so on Android 12+ later updates go through without asking. Google Play
-   Protect may still ask to scan a version it hasn't seen ("Install without scanning" skips it).
+3. Android installs it. On Android 12+ an app updating itself doesn't need the user to confirm
+   (`UPDATE_PACKAGES_WITHOUT_USER_ACTION`), even when it was first installed from a browser or
+   file manager. Older versions ask "Update this app?" each time. Google Play Protect may still
+   ask to scan a version it hasn't seen ("Install without scanning" skips it).
 4. The app closes while it's replaced, and a notification says it was updated, with the new
    version.
 
@@ -264,6 +264,8 @@ favorites unless they export them first.
    `apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk`.
 3. On GitHub, draft a new release tagged `v1.2.0`, attach the APK (any name ending in `.apk`,
    e.g. `BusesDeSalamanca-1.2.0.apk`) and publish it. Drafts and pre-releases aren't offered.
+   The app takes the release GitHub labels **Latest**. Editing an older release can move that
+   label back to it ("Set as the latest release"), so check it afterwards.
 
 **Testing an update** without publishing: serve a JSON shaped like GitHub's answer plus the
 APKs, and point a debug build at it (debug builds allow plain `http`):
