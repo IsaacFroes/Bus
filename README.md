@@ -1,41 +1,139 @@
 # Buses de Salamanca
 
-Live arrivals for Salamanca's city buses (Salamanca de Transportes). Flutter app
-targeting Android and Windows, with iOS planned.
+**When's my bus coming?** Live arrival times for Salamanca's city buses, and a map showing every
+bus moving through the city right now. Free, with no ads and no account, in English, Spanish
+and Portuguese.
 
-- **Favorites**: saved stops with every line on its way, the ETA, the next bus,
-  and how far the bus is from the stop. Drag to reorder.
-- **Nearby**: closest stops to your position, or to any point you tap on the map, with the
-  live buses around it.
-- **Lines**: every line, with its route on a map, its stops in order, and live buses.
-- **Map**: every bus in service right now, with an optional line filter.
-- **Metropolitan lines** (Avanza: Santa Marta 20 and 29, Villamayor 23/34, 26 and N34):
-  published timetables only, since no live data exists for them. Each line shows its route,
-  its stops, the next departures from the terminus, and the full timetable by day type.
-- **Search**: stops by street name or stop number.
-- **Stop page**: pick a line to see its route and all its buses; tap an arrival to see that bus.
-- **Settings**: language (English, Español, Português, or the phone's), theme (see below),
-  animations on/off, timetable times on/off,
-  export and import of favorites (as text to share or paste), and About (version, author, AI
-  disclaimer, data sources, open-source licences).
-- **Updates** (Android): the app finds new versions on its GitHub releases and installs them
-  itself (see below).
-- **Follow a bus** (Android): hold an arrival on a stop page to keep it in the notification tray
-  with its arrival time and distance, updated while the app is closed (see below).
-- Maps work offline: the city's map is built into the app and drawn on the phone (see below).
-- Themes restyle the whole app, its map and its buses: Classic (Material, light or dark like
-  the phone), Seasons (changes with the time of year), Western (horse-drawn wagons on an old
-  map), Space (rockets on a star chart), Atlantis (submarines in a sunken city), Mine carts
-  (carts in tunnels, in blocks), Pixel (a retro game world), Cyberpunk (neon at night), Legend
-  (fairies over an adventure's overworld), Christmas (reindeer sleighs in a snowy town) and
-  Halloween (pumpkin coaches under the moon).
-  All but Classic move a little: snow and leaves falling, wheels turning, lanterns flickering.
-  Each hides something in Plaza Mayor.
-- Maps stay north-up by default; the compass button toggles rotation.
-- Buses move smoothly on every map between live updates (see below).
-- Pull a list down to refresh it (live data refreshes on its own too).
+<p align="center">
+  <img src="docs/screenshots/favorites.jpg" width="240" alt="Favorites: a saved stop with its next buses, minutes away and how far each bus is">
+  <img src="docs/screenshots/stop.jpg" width="240" alt="A stop's page: a map of the stop and the buses on their way, with how far away and how late each one is">
+  <img src="docs/screenshots/map.jpg" width="240" alt="The live map: every bus in service, labelled with its line">
+</p>
 
-Screenshots are in [docs/renders](docs/renders).
+<p align="center">
+  <a href="https://github.com/IsaacFroes/Bus/releases/latest"><b>Download for Android</b></a>
+  (Android 7.0 or later) · <a href="#install-it">How to install it</a>
+</p>
+
+> This is an independent app, not made by Salamanca de Transportes, but it shows the same live
+> data as their website.
+
+## What it does
+
+- **Your stops at a glance.** Tap the star on the stops you use, and **Favorites** shows the next
+  buses at each: how many minutes away, how far the bus is, and whether it's running late. Drag
+  them into the order you like.
+- **Every bus on a map.** **Map** shows all the buses running right now, moving along their
+  routes. Pick lines to see only those.
+- **Stops near you.** **Nearby** lists the closest stops, with their lines and the buses coming.
+  Without location, tap anywhere on the map to see the stops around that spot.
+- **Each stop's next buses.** A stop's page lists every bus on its way. Grey ones come from the
+  official timetable, for buses the live data doesn't show yet. Pick a line to see its route and
+  all its buses.
+- **Lines.** Every city line, with its route on a map, its stops in order and its buses. The
+  metropolitan lines (Avanza to Santa Marta, 20 and 29, and Villamayor, 23/34, 26 and N34) have
+  their published timetables, as there's no live data for them.
+- **Search** stops by street name or stop number.
+
+<p align="center">
+  <img src="docs/screenshots/nearby.jpg" width="240" alt="Nearby: the stops around a spot picked on the map, with their lines and live buses on the map">
+  <img src="docs/screenshots/line.jpg" width="240" alt="A line's page: line 4's route on the map with its two buses, and its stops in order">
+</p>
+
+### Follow your bus from the notifications (Android)
+
+Waiting for a bus? Hold it on a stop's page, and the app keeps it in your notifications: minutes
+to go, how far away it is and a bar showing it getting closer. It updates every 15 seconds, even
+with the app closed, and says when the bus has arrived. On Android 16 it's a Live Update, also in
+the status bar and on the lock screen.
+
+<p align="center">
+  <img src="docs/screenshots/follow-notification.jpg" width="420" alt="A notification following line 4: in 10 minutes, 2.3 km away, due at 23:15 at C/ Gran Vía 38, with a progress bar">
+</p>
+
+### Themes
+
+Settings > Theme changes the look of the whole app: its colours, its map and its buses. Classic
+is the default. All the others move a little: snow falls, wheels turn, lanterns flicker. And each
+one hides a surprise in Plaza Mayor: zoom in to find it.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/theme-seasons.jpg" width="150" alt="Seasons theme"><br>Seasons</td>
+    <td align="center"><img src="docs/screenshots/theme-western.jpg" width="150" alt="Western theme"><br>Western</td>
+    <td align="center"><img src="docs/screenshots/theme-space.jpg" width="150" alt="Space theme"><br>Space</td>
+    <td align="center"><img src="docs/screenshots/theme-atlantis.jpg" width="150" alt="Atlantis theme"><br>Atlantis</td>
+    <td align="center"><img src="docs/screenshots/theme-mine.jpg" width="150" alt="Mine carts theme"><br>Mine carts</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/theme-pixel.jpg" width="150" alt="Pixel theme"><br>Pixel</td>
+    <td align="center"><img src="docs/screenshots/theme-cyberpunk.jpg" width="150" alt="Cyberpunk theme"><br>Cyberpunk</td>
+    <td align="center"><img src="docs/screenshots/theme-legend.jpg" width="150" alt="Legend theme"><br>Legend</td>
+    <td align="center"><img src="docs/screenshots/theme-christmas.jpg" width="150" alt="Christmas theme"><br>Christmas</td>
+    <td align="center"><img src="docs/screenshots/theme-halloween.jpg" width="150" alt="Halloween theme"><br>Halloween</td>
+  </tr>
+</table>
+
+Seasons changes with the time of year. Western has horse-drawn wagons on an old map, Space has
+rockets on a star chart and Atlantis has submarines in a sunken city. Mine carts and Pixel are
+pixel-art game worlds. Cyberpunk is neon at night, and Legend has fairies over an adventure
+game's overworld. Christmas has reindeer sleighs in a snowy town, and Halloween pumpkin coaches
+under the moon. If you'd rather the maps stayed still, turn off Settings > Animations; that also
+saves battery.
+
+### And also
+
+- **The map works offline.** The city's map is built into the app, so only the live times need
+  a connection.
+- **Updates itself** (Android). When there's a new version, a strip above the tabs offers it.
+  Tap Update and it installs; your favorites and settings are kept.
+- **Share your favorites.** Settings exports them as text, to send to someone or move to a new
+  phone, and imports them back.
+- **Choose what you see.** Settings switches the language and can hide the timetable times.
+  Maps stay north-up; the compass button lets you turn them.
+- Lists refresh on their own; pull one down to refresh it now.
+
+## Install it
+
+**Android**
+1. On your phone, open the [latest release](https://github.com/IsaacFroes/Bus/releases/latest)
+   and tap the `.apk` file under **Assets** to download it.
+2. Open the downloaded file. The first time, Android asks you to let your browser (or file
+   manager) install apps: allow it, go back, and tap **Install**.
+3. As the app isn't from the Play Store, Google Play Protect may ask to scan it first. You can
+   let it scan, or install without scanning.
+
+New versions then arrive inside the app (see "Updates itself" above), so there's no need to come
+back here.
+
+**iPhone and iPad.** There's no App Store version. You can install it yourself from a Windows PC
+with a free Apple ID, but it has to be reinstalled every 7 days; see
+[iPhone and iPad](#iphone-and-ipad) below.
+
+**Windows.** Build it from the source; see [Development](#development).
+
+## Questions
+
+**Where do the times come from?** From the same live data Salamanca de Transportes uses on
+[its website](https://salamancadetransportes.com). The operator doesn't offer it officially, so
+if they change their site the app may stop showing live times until it's updated. The timetable
+times come from the official timetable the Ministry of Transport publishes.
+
+**Why are some times grey?** The live data only covers buses due within about 30 minutes, and
+not always the ones about to set off. Grey times fill those gaps from the official timetable.
+
+**What about my privacy?** Your location stays on your phone; the app only uses it to find the
+stops near you. There's no account, no ads and no tracking. The app only connects to
+salamancadetransportes.com, for lines, stops and times, and to GitHub, to check for new
+versions (you can turn that off in Settings > Updates).
+
+**Found a problem, or have an idea?** [Open an issue](https://github.com/IsaacFroes/Bus/issues).
+
+---
+
+**For developers.** The rest of this page is about how the app works: where its data comes from,
+how the map, themes and moving buses are drawn, and how to build and release it. It's a Flutter
+app for Android and Windows; iPhone builds come from GitHub Actions.
 
 ## Data source
 
