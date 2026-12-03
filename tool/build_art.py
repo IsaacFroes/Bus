@@ -61,6 +61,8 @@ GLYPHS = {
     "astronaut": ("astronaut", "An astronaut."),
     "octopus": (0x1F419, "An octopus."),
     "cat": (0x1F408, "A cat, walking."),
+    # Legend.
+    "rooster": (0x1F413, "A rooster."),
 }
 WEIGHT = 700
 

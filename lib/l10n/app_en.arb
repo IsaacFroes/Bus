@@ -653,6 +653,8 @@
   "lookChristmasSub": "A snowy town at night with fairy lights, and buses as reindeer sleighs",
   "lookHalloween": "Halloween",
   "lookHalloweenSub": "A haunted town under the moon, with buses as pumpkin coaches",
+  "lookLegend": "Legend",
+  "lookLegendSub": "A hero's land of meadows and forests, with buses as fairies",
   "animationsTitle": "Animations",
   "animationsSub": "Snow, falling leaves and other movement on the maps. Turning them off saves battery"
 }

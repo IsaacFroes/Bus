@@ -811,6 +811,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'A haunted town under the moon, with buses as pumpkin coaches';
 
   @override
+  String get lookLegend => 'Legend';
+
+  @override
+  String get lookLegendSub =>
+      'A hero\'s land of meadows and forests, with buses as fairies';
+
+  @override
   String get animationsTitle => 'Animations';
 
   @override

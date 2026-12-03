@@ -26,8 +26,9 @@ targeting Android and Windows, with iOS planned.
 - Themes restyle the whole app, its map and its buses: Classic (Material, light or dark like
   the phone), Seasons (changes with the time of year), Western (horse-drawn wagons on an old
   map), Space (rockets on a star chart), Atlantis (submarines in a sunken city), Mine carts
-  (carts in tunnels, in blocks), Pixel (a retro game world), Cyberpunk (neon at night),
-  Christmas (reindeer sleighs in a snowy town) and Halloween (pumpkin coaches under the moon).
+  (carts in tunnels, in blocks), Pixel (a retro game world), Cyberpunk (neon at night), Legend
+  (fairies over an adventure's overworld), Christmas (reindeer sleighs in a snowy town) and
+  Halloween (pumpkin coaches under the moon).
   All but Classic move a little: snow and leaves falling, wheels turning, lanterns flickering.
   Each hides something in Plaza Mayor.
 - Maps stay north-up by default; the compass button toggles rotation.
@@ -164,8 +165,8 @@ redrawn. While anything moves the whole map is redrawn, fifty buses and all, so 
 glows with gradients and layered strokes (`paintGlow`, `paintHalo` in kit.dart), not blurs: a
 blur is costly to draw, and blurred hover cars made Cyberpunk stutter on a phone.
 [lib/themes/drift.dart](lib/themes/drift.dart) makes things drift over the map, blown by gusts
-of wind (snow, petals, leaves, bubbles, rain, dust). The occasional passers-by (fish, a
-butterfly, a shooting star, a tumbleweed) cross the screen for a few seconds every half minute
+of wind (snow, petals, leaves, bubbles, rain, dust, motes of light). The occasional passers-by
+(fish, a butterfly, a shooting star, a tumbleweed, a rooster) cross the screen for a few seconds every half minute
 or so.
 
 Each theme hides a surprise in Plaza Mayor (`AppLook.plazaMayor`, put on the map by
@@ -178,7 +179,8 @@ Classic, a frog on a lily pad (for the one on the University's façade); Seasons
 bee, a beach umbrella with a bouncing ball, a hedgehog by a pile of leaves, or a penguin skating
 round an ice rink; Western, a wind pump filling a trough; Space, an astronaut drifting (as on
 the New Cathedral); Mine carts, a canary in its cage, hopping and singing; Pixel, a treasure
-chest that springs open to show off a coin; Cyberpunk, a hologram of a cat; Atlantis, an
+chest that springs open to show off a coin; Cyberpunk, a hologram of a cat; Legend, a
+legendary sword in its pedestal, in a shaft of light, its runes glowing; Atlantis, an
 octopus between fronds of seaweed; Christmas, a big tree, lit, with presents; and Halloween, a
 cauldron bubbling over a fire.
 
@@ -220,6 +222,14 @@ cauldron bubbling over a fire.
   their heading; stops are hexagons, the user a targeting reticle. Moving: the glow under the
   cars breathes and their thrusters flicker, the reticle turns, a scan sweeps down the screen,
   and a light neon rain falls.
+- **Legend**: light, in Nunito with Almendra for titles and place names. A land of legend, as an
+  adventure game's overworld: meadows with patches of light and shade, dirt roads, round trees
+  in the woods, flowers in the parks, red roofs, castle stone for the landmarks, bright blue
+  water. Buses are fairies, orbs of light in the line's colour carrying its number; stops are
+  waypoint stones with a rune ring, the user a heart container, a picked spot a pillar of
+  light, the compass an adventurer's, gold-ringed. Moving: the fairies bob, their wings beat
+  and sparkles trail behind them, the heart beats, motes of light drift up, and now and then a
+  rooster dashes across, stopping to peck.
 - **Atlantis**: dark, in Nunito with Cinzel for titles. The city on the sea floor: sand roads,
   ruins edged in sea light, kelp in the parks, golden temples for landmarks, the river a
   glowing trench, light rippling over everything (a texture made on the phone) and slanting
@@ -475,7 +485,7 @@ lib/
   metro.dart        metropolitan lines, timetable rules, holiday/school calendar
   map/              offline base map: file reader, tile renderer, styles
   themes/           app themes (AppLook): Classic, Seasons, Western, Space, Atlantis, Mine
-                    carts, Pixel, Cyberpunk, Christmas, Halloween; their shared kit,
+                    carts, Pixel, Cyberpunk, Legend, Christmas, Halloween; their shared kit,
                     decor and drawings
   screens/          favorites, nearby, lines, line detail, stop detail, live map, search
   widgets/          map helpers, line badges, arrival rows, auto-refresh

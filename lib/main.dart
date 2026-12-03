@@ -54,6 +54,7 @@ Stream<LicenseEntry> bundledLicenses() async* {
     (['Cinzel font'], 'Cinzel-OFL.txt'),
     (['Mountains of Christmas font'], 'MountainsOfChristmas-Apache.txt'),
     (['Creepster font'], 'Creepster-OFL.txt'),
+    (['Almendra font'], 'Almendra-OFL.txt'),
     (['Noto Emoji drawings'], 'NotoEmoji-OFL.txt'),
   ]) {
     yield LicenseEntryWithLineBreaks(packages, await rootBundle.loadString('assets/licenses/$file'));

@@ -219,6 +219,8 @@
   "lookChristmasSub": "Un pueblo nevado de noche con luces de Navidad, y trineos de renos en vez de autobuses",
   "lookHalloween": "Halloween",
   "lookHalloweenSub": "Una ciudad embrujada bajo la luna, con carrozas de calabaza en vez de autobuses",
+  "lookLegend": "Leyenda",
+  "lookLegendSub": "Una tierra de héroes, de praderas y bosques, con hadas en vez de autobuses",
   "animationsTitle": "Animaciones",
   "animationsSub": "Nieve, hojas que caen y otros movimientos en los mapas. Desactivarlas ahorra batería"
 }

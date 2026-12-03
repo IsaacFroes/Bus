@@ -1414,6 +1414,18 @@ abstract class AppLocalizations {
   /// **'A haunted town under the moon, with buses as pumpkin coaches'**
   String get lookHalloweenSub;
 
+  /// No description provided for @lookLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Legend'**
+  String get lookLegend;
+
+  /// No description provided for @lookLegendSub.
+  ///
+  /// In en, this message translates to:
+  /// **'A hero\'s land of meadows and forests, with buses as fairies'**
+  String get lookLegendSub;
+
   /// No description provided for @animationsTitle.
   ///
   /// In en, this message translates to:

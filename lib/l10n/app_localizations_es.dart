@@ -818,6 +818,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Una ciudad embrujada bajo la luna, con carrozas de calabaza en vez de autobuses';
 
   @override
+  String get lookLegend => 'Leyenda';
+
+  @override
+  String get lookLegendSub =>
+      'Una tierra de héroes, de praderas y bosques, con hadas en vez de autobuses';
+
+  @override
   String get animationsTitle => 'Animaciones';
 
   @override

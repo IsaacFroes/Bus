@@ -7,6 +7,7 @@ import 'christmas.dart';
 import 'classic.dart';
 import 'cyberpunk.dart';
 import 'halloween.dart';
+import 'legend.dart';
 import 'mine.dart';
 import 'pixel.dart';
 import 'seasons.dart';
@@ -28,6 +29,7 @@ abstract class AppLook {
     MineLook(),
     PixelLook(),
     CyberpunkLook(),
+    LegendLook(),
     ChristmasLook(),
     HalloweenLook(),
   ];

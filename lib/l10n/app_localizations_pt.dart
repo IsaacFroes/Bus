@@ -817,6 +817,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Uma cidade assombrada sob a lua, com carruagens de abóbora no lugar dos ônibus';
 
   @override
+  String get lookLegend => 'Lenda';
+
+  @override
+  String get lookLegendSub =>
+      'Uma terra de heróis, de campos e florestas, com fadas no lugar dos ônibus';
+
+  @override
   String get animationsTitle => 'Animações';
 
   @override
