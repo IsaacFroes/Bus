@@ -193,5 +193,10 @@
   "updateAllowInstalls": "Permita que este app instale atualizações e toque em Atualizar de novo.",
   "updatedTitle": "O Buses de Salamanca foi atualizado",
   "updatedText": "Agora na versão {version}. Toque para abrir.",
-  "updatesChannel": "Atualizações do app"
+  "updatesChannel": "Atualizações do app",
+  "lookTitle": "Tema",
+  "lookClassic": "Clássico",
+  "lookClassicSub": "As cores do OpenStreetMap, claro ou escuro como o celular",
+  "lookWestern": "Faroeste",
+  "lookWesternSub": "Um mapa antigo do Velho Oeste, com carroças puxadas a cavalo"
 }

@@ -730,4 +730,21 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get updatesChannel => 'Actualizaciones de la app';
+
+  @override
+  String get lookTitle => 'Tema';
+
+  @override
+  String get lookClassic => 'Clásico';
+
+  @override
+  String get lookClassicSub =>
+      'Los colores de OpenStreetMap, claro u oscuro como el móvil';
+
+  @override
+  String get lookWestern => 'Oeste';
+
+  @override
+  String get lookWesternSub =>
+      'Un mapa antiguo del Lejano Oeste, con carretas de caballos';
 }

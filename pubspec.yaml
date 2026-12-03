@@ -80,12 +80,27 @@ flutter:
     - assets/catalog.json
     # City buses' official timetable from the NAP GTFS (tool/build_schedule.py).
     - assets/schedule.json
+    # Offline base map from OpenStreetMap (tool/build_map.py).
+    - assets/map/salamanca.map
+    # Licences of the fonts and drawings below, for the licences page.
+    - assets/licenses/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 
   # For details regarding adding assets from package dependencies, see
   # https://flutter.dev/to/asset-from-package
+
+  # Fonts of the Western look (SIL Open Font License, assets/licenses).
+  fonts:
+    - family: Rye
+      fonts:
+        - asset: assets/fonts/Rye-Regular.ttf
+    - family: IMFellEnglish
+      fonts:
+        - asset: assets/fonts/IMFellEnglish-Regular.ttf
+        - asset: assets/fonts/IMFellEnglish-Italic.ttf
+          style: italic
 
   # To add custom fonts to your application, add a fonts section here,
   # in this "flutter" section. Each entry in this list should have a

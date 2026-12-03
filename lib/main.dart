@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_state.dart';
@@ -10,6 +12,7 @@ final _navigator = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(bundledLicenses);
   final state = AppState();
   await state.loadLocal();
   state.refreshCatalog();
@@ -33,6 +36,23 @@ Future<void> main() async {
   if (launchStop != null) WidgetsBinding.instance.addPostFrameCallback((_) => open(launchStop));
 }
 
+/// Licences of what the app bundles besides packages: fonts, drawings and
+/// map data.
+Stream<LicenseEntry> bundledLicenses() async* {
+  for (final (packages, file) in [
+    (['Rye font'], 'Rye-OFL.txt'),
+    (['IM FELL English font'], 'IMFellEnglish-OFL.txt'),
+    (['Noto Emoji drawings (horse, star)'], 'NotoEmoji-OFL.txt'),
+  ]) {
+    yield LicenseEntryWithLineBreaks(packages, await rootBundle.loadString('assets/licenses/$file'));
+  }
+  yield const LicenseEntryWithLineBreaks(
+    ['OpenStreetMap map data'],
+    'Map data © OpenStreetMap contributors, available under the Open Database Licence '
+    '(https://opendatacommons.org/licenses/odbl/). https://www.openstreetmap.org/copyright',
+  );
+}
+
 class SalamancaBusApp extends StatelessWidget {
   const SalamancaBusApp({super.key, required this.state});
 
@@ -40,20 +60,24 @@ class SalamancaBusApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF1565C0);
     return AppScope(
       state: state,
-      // Only a language change rebuilds the app root.
-      child: ValueListenableBuilder<Locale?>(
-        valueListenable: state.locale,
-        builder: (context, locale, _) => MaterialApp(
+      // Only a language or look change rebuilds the app root.
+      child: ListenableBuilder(
+        listenable: Listenable.merge([state.locale, state.look]),
+        builder: (context, _) => MaterialApp(
           title: 'Buses de Salamanca',
           navigatorKey: _navigator,
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.light),
-          darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark),
+          theme: state.look.value.theme(Brightness.light),
+          darkTheme: state.look.value.theme(Brightness.dark),
+          themeMode: switch (state.look.value.brightness) {
+            null => ThemeMode.system,
+            Brightness.light => ThemeMode.light,
+            Brightness.dark => ThemeMode.dark,
+          },
           // Null follows the phone, falling back to English.
-          locale: locale,
+          locale: state.locale.value,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: const [
             AppLocalizations.delegate,

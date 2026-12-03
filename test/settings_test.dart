@@ -8,6 +8,7 @@ import 'package:salamanca_bus/app_state.dart';
 import 'package:salamanca_bus/l10n/app_localizations.dart';
 import 'package:salamanca_bus/models.dart';
 import 'package:salamanca_bus/screens/settings_screen.dart';
+import 'package:salamanca_bus/themes/app_look.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// An app state with the bundled catalog and timetable, and no network.
@@ -82,5 +83,38 @@ void main() {
     expect(find.text('Ajustes'), findsOneWidget);
     expect(find.text('Hecha con IA'), findsOneWidget);
     expect((await SharedPreferences.getInstance()).getString('language'), 'es');
+  });
+
+  testWidgets('choosing a theme in Settings restyles the app and is kept', (tester) async {
+    tester.view.physicalSize = const Size(600, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final state = await tester.runAsync(loadedState);
+    await tester.pumpWidget(AppScope(
+      state: state!,
+      child: ValueListenableBuilder<AppLook>(
+        valueListenable: state.look,
+        builder: (context, look, _) => MaterialApp(
+          locale: const Locale('en'),
+          theme: look.theme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const SettingsScreen(),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    AppLook lookOnScreen() => AppLook.of(tester.element(find.text('Theme')));
+    expect(lookOnScreen().id, 'classic');
+
+    await tester.scrollUntilVisible(find.text('Western'), 200);
+    await tester.tap(find.text('Western'));
+    await tester.pumpAndSettle();
+    expect(lookOnScreen().id, 'western');
+    expect((await SharedPreferences.getInstance()).getString('look'), 'western');
+
+    // The next start picks it up again.
+    final again = await tester.runAsync(loadedState);
+    expect(again!.look.value.id, 'western');
   });
 }

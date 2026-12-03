@@ -13,6 +13,7 @@ import 'location.dart';
 import 'metro.dart';
 import 'models.dart';
 import 'schedule.dart';
+import 'themes/app_look.dart';
 import 'updates.dart';
 
 /// App-wide state: the line/stop catalog and the user's favorite stops.
@@ -30,6 +31,7 @@ class AppState extends ChangeNotifier {
   static const _kCatalog = 'catalog';
   static const _kNorthLocked = 'northLocked';
   static const _kLanguage = 'language';
+  static const _kLook = 'look';
   static const _kShowSchedule = 'showSchedule';
   static const _kAutoUpdate = 'autoUpdate';
   static const _kUpdateDismissed = 'updateDismissed';
@@ -86,6 +88,15 @@ class AppState extends ChangeNotifier {
     language = value;
     locale.value = value == 'system' ? null : Locale(value);
     _prefs?.setString(_kLanguage, value);
+    notifyListeners();
+  }
+
+  /// The app's look ([AppLook.id]); the app root listens to it.
+  final look = ValueNotifier<AppLook>(AppLook.all.first);
+
+  void setLook(AppLook value) {
+    look.value = value;
+    _prefs?.setString(_kLook, value.id);
     notifyListeners();
   }
 
@@ -371,6 +382,7 @@ class AppState extends ChangeNotifier {
     northLocked = _prefs!.getBool(_kNorthLocked) ?? true;
     language = _prefs!.getString(_kLanguage) ?? 'system';
     if (language != 'system') locale.value = Locale(language);
+    look.value = AppLook.byId(_prefs!.getString(_kLook) ?? '');
     showSchedule = _prefs!.getBool(_kShowSchedule) ?? true;
     autoUpdate = _prefs!.getBool(_kAutoUpdate) ?? true;
     metroLines = MetroLine.parseAll(await rootBundle.loadString('assets/metro.json'));

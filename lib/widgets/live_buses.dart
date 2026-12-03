@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../themes/app_look.dart';
 import 'bus_map.dart';
 
 /// Live buses on a map, moving smoothly between position updates (see
@@ -64,11 +65,13 @@ class _LiveBusLayerState extends State<LiveBusLayer> with SingleTickerProviderSt
     final now = DateTime.now();
     final where = widget.where;
     final onTap = widget.onTap;
+    final look = AppLook.of(context);
     return MarkerLayer(markers: [
       for (final v in widget.vehicles)
         if (tracker.positionAt(v.id, now) case final shown?)
           if (where == null || where(shown.position))
             busMarker(
+              look,
               shown.position,
               v.lineRef,
               bearing: shown.bearing,

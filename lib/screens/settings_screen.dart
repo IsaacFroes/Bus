@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_state.dart';
 import '../format.dart';
 import '../i18n.dart';
+import '../themes/app_look.dart';
 import '../updates.dart';
 import '../widgets/common.dart';
 
@@ -45,6 +46,26 @@ class SettingsScreen extends StatelessWidget {
                 RadioListTile<String>(value: 'system', title: Text(t.languageSystem)),
                 for (final code in AppState.languages)
                   RadioListTile<String>(value: code, title: Text(_languageNames[code] ?? code)),
+              ]),
+            ),
+            const Divider(),
+            _Header(t.lookTitle),
+            RadioGroup<String>(
+              groupValue: app.look.value.id,
+              onChanged: (id) => app.setLook(AppLook.byId(id ?? '')),
+              child: Column(children: [
+                for (final look in AppLook.all)
+                  RadioListTile<String>(
+                    value: look.id,
+                    title: Text(switch (look.id) {
+                      'western' => t.lookWestern,
+                      _ => t.lookClassic,
+                    }),
+                    subtitle: Text(switch (look.id) {
+                      'western' => t.lookWesternSub,
+                      _ => t.lookClassicSub,
+                    }),
+                  ),
               ]),
             ),
             const Divider(),

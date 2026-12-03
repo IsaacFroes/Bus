@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../themes/app_look.dart';
+
 /// Distinct colour per line, so lines are easy to tell apart on a map.
 class LineColors {
   static const _palette = <String, Color>{
@@ -44,6 +46,7 @@ class LineBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final background = color ?? LineColors.of(lineRef);
+    final font = AppLook.of(context).numberFont;
     return Container(
       constraints: BoxConstraints(minWidth: size, minHeight: size * 0.75),
       padding: EdgeInsets.symmetric(horizontal: size * 0.18),
@@ -60,7 +63,8 @@ class LineBadge extends StatelessWidget {
           softWrap: false,
           style: TextStyle(
             color: LineColors.textOn(background),
-            fontWeight: FontWeight.w800,
+            fontFamily: font,
+            fontWeight: font == null ? FontWeight.w800 : FontWeight.normal,
             fontSize: size * 0.44,
             height: 1.1,
           ),

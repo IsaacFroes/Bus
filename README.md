@@ -14,13 +14,17 @@ targeting Android and Windows, with iOS planned.
   its stops, the next departures from the terminus, and the full timetable by day type.
 - **Search**: stops by street name or stop number.
 - **Stop page**: pick a line to see its route and all its buses; tap an arrival to see that bus.
-- **Settings**: language (English, Español, Português, or the phone's), timetable times on/off,
+- **Settings**: language (English, Español, Português, or the phone's), theme (see below),
+  timetable times on/off,
   export and import of favorites (as text to share or paste), and About (version, author, AI
   disclaimer, data sources, open-source licences).
 - **Updates** (Android): the app finds new versions on its GitHub releases and installs them
   itself (see below).
 - **Follow a bus** (Android): hold an arrival on a stop page to keep it in the notification tray
   with its arrival time and distance, updated while the app is closed (see below).
+- Maps work offline: the city's map is built into the app and drawn on the phone (see below).
+- Themes restyle the whole app, its map and its buses: Classic (Material, light or dark like
+  the phone) and Western (an old parchment map, with buses as horse-drawn wagons).
 - Maps stay north-up by default; the compass button toggles rotation.
 - Buses move smoothly on every map between live updates (see below).
 - Pull a list down to refresh it (live data refreshes on its own too).
@@ -49,7 +53,8 @@ During outages the server sometimes answers with empty lists, with no lines, sto
 positions. The app treats that as a failure, not as a city with no buses: it keeps its catalog and
 shows a notice that live data is missing. It checks again on every refresh until the data
 returns.
-Map tiles come from OpenStreetMap.
+
+The base map is built into the app from OpenStreetMap data (see "Offline map").
 
 ### Scheduled times (official timetable)
 
@@ -110,6 +115,54 @@ link to transportes.gob.es. The app shows it in Settings > About, under "Data so
 
 Outside the period a timetable covers, the app shows live times only, and Settings says when the
 timetable expired.
+
+### Offline map
+
+The maps don't download images from a tile server. [tool/build_map.py](tool/build_map.py)
+turns OpenStreetMap data for Salamanca and the metropolitan towns (Geofabrik's Castilla y León
+extract) into `assets/map/salamanca.map`, about 2 MB: water, parks and other land use, buildings,
+roads by class (with bridges and tunnels), railways, and names. It also places the street,
+river, park and place names for each zoom from 11 to 18, so they don't overlap. Sidewalks,
+mapped as footpaths along most streets here, only show from zoom 17.
+
+```sh
+pip install osmium               # pyosmium, only to read the OSM extract
+python tool/build_map.py         # uses tool/.cache: the extract and the area cut from it
+python tool/build_map.py --refresh  # downloads the extract again
+```
+
+The app draws the tiles itself ([lib/map](lib/map)): `CityMap` reads the file and indexes it
+on a grid, `CityTileProvider` gives flutter_map tiles rendered from it, one per event-loop turn,
+and `MapStyle` decides colours, line widths, drawing order and fonts. The Classic style is close
+to OpenStreetMap's own map, with a real dark version. A tile takes 1 to 3 ms to draw on a PC.
+Areas outside the map file (`cityMapBounds`) show the style's background. The data is
+© OpenStreetMap contributors under the ODbL, which is why the attribution stays on every map.
+
+### Themes
+
+A theme (`AppLook`, in [lib/themes](lib/themes)) is the whole skin: the app's `ThemeData`
+(colours and fonts), its `MapStyle`, and the widgets for buses, stops, the user's spot and the
+compass. Settings picks one; it's kept in the app's preferences and carried in the theme
+(`AppLook.of(context)`), so maps and markers follow it. Adding a theme means a new `AppLook`
+subclass, its entry in `AppLook.all`, and its name in the translations.
+
+- **Classic**: Material blue, OpenStreetMap's colours, light or dark like the phone.
+- **Western**: light only. The UI is parchment and ink, set in IM Fell English with Rye for
+  titles and line numbers. The map uses the same data drawn by hand: lines wobble slightly
+  (noise in map coordinates, so it lines up across tiles), fields, woods, water and buildings
+  get engraved patterns, and a paper texture and a vignette lie over it. Buses are covered
+  wagons in the line's colour pulled by a horse that faces the way they're going; stops are
+  inked rings, the picked spot a star, and the compass a compass rose.
+
+`MapStyle` adds, besides colours and widths: fill patterns, dashes, a `wobble` amount, and a
+`MapDecor` that makes pattern shaders and paints over each tile.
+
+The drawings come from Noto Emoji's monochrome font: [tool/build_art.py](tool/build_art.py)
+extracts glyphs as path data into `lib/themes/glyphs.dart` (`pip install fonttools`, then
+`python tool/build_art.py`). The rest (wagons, rings, the compass rose, patterns) is drawn in
+code. Fonts are in `assets/fonts`; all of them, and Noto Emoji, are under the SIL Open Font
+License. The licence texts are in `assets/licenses`, and the app shows them, with the
+OpenStreetMap notice, under Settings > Open-source licences.
 
 ### Moving buses
 
@@ -322,6 +375,8 @@ lib/
   updates.dart      new versions from GitHub releases; installing them (Android)
   location.dart     device location
   metro.dart        metropolitan lines, timetable rules, holiday/school calendar
+  map/              offline base map: file reader, tile renderer, styles
+  themes/           app themes (AppLook): Classic, Western; drawings for them
   screens/          favorites, nearby, lines, line detail, stop detail, live map, search
   widgets/          map helpers, line badges, arrival rows, auto-refresh
 ```

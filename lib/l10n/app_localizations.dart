@@ -1263,6 +1263,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'App updates'**
   String get updatesChannel;
+
+  /// No description provided for @lookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get lookTitle;
+
+  /// No description provided for @lookClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get lookClassic;
+
+  /// No description provided for @lookClassicSub.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenStreetMap\'s colours, light or dark like your phone'**
+  String get lookClassicSub;
+
+  /// No description provided for @lookWestern.
+  ///
+  /// In en, this message translates to:
+  /// **'Western'**
+  String get lookWestern;
+
+  /// No description provided for @lookWesternSub.
+  ///
+  /// In en, this message translates to:
+  /// **'An old map of the Wild West, with horse-drawn wagons'**
+  String get lookWesternSub;
 }
 
 class _AppLocalizationsDelegate

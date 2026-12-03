@@ -1,24 +1,20 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app_state.dart';
 import '../i18n.dart';
-import 'line_badge.dart';
+import '../map/city_tiles.dart';
+import '../themes/app_look.dart';
 
 /// Plaza Mayor, used as the default map centre.
 const salamancaCenter = LatLng(40.96500, -5.66400);
 
-/// OpenStreetMap serves tiles up to zoom 19; past that they are upscaled.
-const _maxTileZoom = 19;
-
 /// How far maps let the user zoom in (every MapOptions should use it).
 const maxMapZoom = 20.0;
 
-/// OpenStreetMap base map with attribution and a north button; layers go in
-/// [children].
+/// The offline base map (drawn on the device from OpenStreetMap data, see
+/// lib/map) with attribution and a north button; layers go in [children].
 class BusMap extends StatelessWidget {
   const BusMap({
     super.key,
@@ -33,7 +29,7 @@ class BusMap extends StatelessWidget {
 
   /// [options] with rotation gestures switched off when the user has locked
   /// maps north-up.
-  static MapOptions _withRotation(MapOptions o, {required bool allowed}) => MapOptions(
+  static MapOptions _withRotation(MapOptions o, {required bool allowed, required Color background}) => MapOptions(
         initialCenter: o.initialCenter,
         initialZoom: o.initialZoom,
         initialRotation: allowed ? o.initialRotation : 0,
@@ -44,7 +40,8 @@ class BusMap extends StatelessWidget {
         ),
         minZoom: o.minZoom,
         maxZoom: o.maxZoom,
-        backgroundColor: o.backgroundColor,
+        // Around the mapped area, the map's own background.
+        backgroundColor: background,
         onTap: o.onTap,
         onLongPress: o.onLongPress,
         onPositionChanged: o.onPositionChanged,
@@ -56,17 +53,25 @@ class BusMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locked = AppScope.of(context).northLocked;
+    final look = AppLook.of(context);
+    final style = look.mapStyle(Theme.of(context).brightness);
+    final pixelRatio = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+    final overlay = look.mapOverlay(context);
     return FlutterMap(
       mapController: controller,
-      options: _withRotation(options, allowed: !locked),
+      options: _withRotation(options, allowed: !locked, background: style.background),
       children: [
         TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.isaac.salamanca_bus',
-          // Without this, zooming past 19 left a blank (white) map.
-          maxNativeZoom: _maxTileZoom,
-          tileBuilder: Theme.of(context).brightness == Brightness.dark ? darkModeTileBuilder : null,
+          tileProvider: CityTileProvider(style: style, pixelRatio: pixelRatio),
+          // Drawn at every zoom, so never upscaled.
+          maxNativeZoom: maxMapZoom.toInt(),
+          tileBounds: cityMapBounds,
+          // Fewer tiles drawn ahead of panning: they're drawn on the device.
+          panBuffer: 0,
+          // A different style or sharpness redraws the tiles.
+          additionalOptions: {'style': style.id, 'ratio': '$pixelRatio'},
         ),
+        ?overlay,
         ...children,
         const _NorthButton(),
         SimpleAttributionWidget(source: Text(context.t.osmContributors)),
@@ -75,8 +80,8 @@ class BusMap extends StatelessWidget {
   }
 }
 
-/// Compass: the needle shows where north is. Tapping turns the map north-up
-/// and locks it there; tapping again allows rotating it.
+/// Compass: it shows where north is. Tapping turns the map north-up and
+/// locks it there; tapping again allows rotating it.
 class _NorthButton extends StatelessWidget {
   const _NorthButton();
 
@@ -108,10 +113,7 @@ class _NorthButton extends StatelessWidget {
                 width: 40,
                 height: 40,
                 child: Stack(alignment: Alignment.center, children: [
-                  Transform.rotate(
-                    angle: camera.rotationRad,
-                    child: Icon(Icons.navigation, size: 22, color: locked ? scheme.primary : Colors.red.shade400),
-                  ),
+                  AppLook.of(context).compass(context, rotation: camera.rotationRad, locked: locked),
                   if (locked)
                     Positioned(
                       right: 4,
@@ -128,6 +130,7 @@ class _NorthButton extends StatelessWidget {
   }
 }
 
+/// A stop, drawn by the app's look.
 Marker stopMarker(LatLng point, {Color? color, bool selected = false, VoidCallback? onTap}) {
   final size = selected ? 22.0 : 16.0;
   return Marker(
@@ -137,76 +140,34 @@ Marker stopMarker(LatLng point, {Color? color, bool selected = false, VoidCallba
     child: GestureDetector(
       onTap: onTap,
       child: Center(
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: selected ? (color ?? Colors.blue) : Colors.white,
-            shape: BoxShape.circle,
-            border: Border.all(color: color ?? Colors.blueGrey.shade700, width: 3),
-            boxShadow: const [BoxShadow(blurRadius: 3, color: Colors.black26)],
-          ),
+        child: Builder(
+          builder: (context) => AppLook.of(context).stop(context, color: color, selected: selected, size: size),
         ),
       ),
     ),
   );
 }
 
-/// A bus: line number on the line's colour, with an arrow for its heading
-/// ([bearing] in degrees clockwise from north) when known.
-Marker busMarker(LatLng point, String lineRef, {double? bearing, VoidCallback? onTap}) {
-  final fg = LineColors.onColor(lineRef);
+/// A bus of line [lineRef] heading [bearing] (degrees clockwise from north)
+/// when known, drawn by [look].
+Marker busMarker(AppLook look, LatLng point, String lineRef, {double? bearing, VoidCallback? onTap}) {
+  final size = look.busSize(heading: bearing != null);
   return Marker(
     point: point,
-    width: bearing == null ? 52 : 64,
-    height: 26,
+    width: size.width,
+    height: size.height,
     rotate: true,
     child: GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(
-          color: LineColors.of(lineRef),
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: Colors.white, width: 2),
-          boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black38)],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.directions_bus, size: 14, color: fg),
-            const SizedBox(width: 2),
-            Text(lineRef, style: TextStyle(color: fg, fontWeight: FontWeight.bold, fontSize: 12)),
-            if (bearing != null)
-              // The marker stays upright, so add the map's own rotation.
-              Builder(builder: (context) {
-                final angle = bearing * math.pi / 180 + MapCamera.of(context).rotationRad;
-                return Transform.rotate(angle: angle, child: Icon(Icons.navigation, size: 12, color: fg));
-              }),
-          ],
-        ),
-      ),
+      child: Builder(builder: (context) => look.bus(context, lineRef, bearing)),
     ),
   );
 }
 
-Marker userMarker(LatLng point, {bool manual = false}) {
-  final color = manual ? Colors.deepOrange : Colors.blue;
-  return Marker(
-    point: point,
-    width: 40,
-    height: 40,
-    child: Center(
-      child: Container(
-        width: 20,
-        height: 20,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 3),
-          boxShadow: [BoxShadow(blurRadius: 10, spreadRadius: 4, color: color.withValues(alpha: 0.35))],
-        ),
-      ),
-    ),
-  );
-}
+/// The user's position, or a spot they picked on the map ([manual]).
+Marker userMarker(LatLng point, {bool manual = false}) => Marker(
+      point: point,
+      width: 40,
+      height: 40,
+      child: Center(child: Builder(builder: (context) => AppLook.of(context).user(context, manual: manual))),
+    );

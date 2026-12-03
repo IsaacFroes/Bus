@@ -620,5 +620,10 @@
       }
     }
   },
-  "updatesChannel": "App updates"
+  "updatesChannel": "App updates",
+  "lookTitle": "Theme",
+  "lookClassic": "Classic",
+  "lookClassicSub": "OpenStreetMap's colours, light or dark like your phone",
+  "lookWestern": "Western",
+  "lookWesternSub": "An old map of the Wild West, with horse-drawn wagons"
 }
