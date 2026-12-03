@@ -49,7 +49,12 @@ Stream<LicenseEntry> bundledLicenses() async* {
     (['VT323 font'], 'VT323-OFL.txt'),
     (['Chakra Petch font'], 'ChakraPetch-OFL.txt'),
     (['Share Tech Mono font'], 'ShareTechMono-OFL.txt'),
-    (['Noto Emoji drawings (horse, star)'], 'NotoEmoji-OFL.txt'),
+    (['Nunito font'], 'Nunito-OFL.txt'),
+    (['Fredoka font'], 'Fredoka-OFL.txt'),
+    (['Cinzel font'], 'Cinzel-OFL.txt'),
+    (['Mountains of Christmas font'], 'MountainsOfChristmas-Apache.txt'),
+    (['Creepster font'], 'Creepster-OFL.txt'),
+    (['Noto Emoji drawings'], 'NotoEmoji-OFL.txt'),
   ]) {
     yield LicenseEntryWithLineBreaks(packages, await rootBundle.loadString('assets/licenses/$file'));
   }

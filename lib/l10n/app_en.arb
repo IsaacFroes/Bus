@@ -633,5 +633,24 @@
   "lookPixel": "Pixel",
   "lookPixelSub": "A retro game world in big pixels, with pixel buses",
   "lookCyberpunk": "Cyberpunk",
-  "lookCyberpunkSub": "Neon streets at night, with buses as hover cars"
+  "lookCyberpunkSub": "Neon streets at night, with buses as hover cars",
+  "lookSeasons": "Seasons",
+  "lookSeasonsSub": "Changes with the time of year; it's {season} now",
+  "@lookSeasonsSub": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "seasonSpring": "spring",
+  "seasonSummer": "summer",
+  "seasonAutumn": "autumn",
+  "seasonWinter": "winter",
+  "lookAtlantis": "Atlantis",
+  "lookAtlantisSub": "A sunken city under the sea, with buses as submarines",
+  "lookChristmas": "Christmas",
+  "lookChristmasSub": "A snowy town at night with fairy lights, and buses as reindeer sleighs",
+  "lookHalloween": "Halloween",
+  "lookHalloweenSub": "A haunted town under the moon, with buses as pumpkin coaches"
 }

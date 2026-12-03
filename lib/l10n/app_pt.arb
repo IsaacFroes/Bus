@@ -206,5 +206,17 @@
   "lookPixel": "Pixel",
   "lookPixelSub": "Um mundo de videogame retrô em pixels grandes, com ônibus de pixel",
   "lookCyberpunk": "Cyberpunk",
-  "lookCyberpunkSub": "Ruas de neon à noite, com carros flutuantes no lugar dos ônibus"
+  "lookCyberpunkSub": "Ruas de neon à noite, com carros flutuantes no lugar dos ônibus",
+  "lookSeasons": "Estações",
+  "lookSeasonsSub": "Muda com a época do ano; agora é {season}",
+  "seasonSpring": "primavera",
+  "seasonSummer": "verão",
+  "seasonAutumn": "outono",
+  "seasonWinter": "inverno",
+  "lookAtlantis": "Atlântida",
+  "lookAtlantisSub": "Uma cidade submersa no fundo do mar, com submarinos no lugar dos ônibus",
+  "lookChristmas": "Natal",
+  "lookChristmasSub": "Uma cidade com neve à noite e luzes de Natal, com trenós de renas no lugar dos ônibus",
+  "lookHalloween": "Halloween",
+  "lookHalloweenSub": "Uma cidade assombrada sob a lua, com carruagens de abóbora no lugar dos ônibus"
 }

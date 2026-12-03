@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'glyph.dart';
+
 /// Text styles for a look: [body] for text, [title] for display, headline
 /// and large titles (app bars), each scaled; [bodyHeight] sets the text's
 /// line height, for fonts with tall built-in spacing. The styles inherit,
@@ -188,3 +190,73 @@ Widget vignette(Color color, {double from = 0.6, double radius = 0.95}) => Ignor
 /// The heading of something going [bearing] degrees from north, as drawn
 /// on a map turned [mapRotation] radians: radians clockwise from screen up.
 double screenHeading(double bearing, double mapRotation) => bearing * math.pi / 180 + mapRotation;
+
+/// Whether something going [bearing] degrees from north (east when unknown)
+/// heads right on a map turned [mapRotation] radians: side views face that
+/// way.
+bool facesRight(double? bearing, double mapRotation) => math.sin(screenHeading(bearing ?? 90, mapRotation)) >= 0;
+
+/// A line drawing ([Glyph]) filled with [fill] and drawn in [ink], centred
+/// and [scale] of the space high (or wide), on a soft [halo] when given.
+class GlyphPainter extends CustomPainter {
+  const GlyphPainter(this.glyph, {required this.fill, required this.ink, this.halo, this.haloBlur = 4, this.scale = 0.9});
+
+  final Glyph glyph;
+  final Color fill, ink;
+  final Color? halo;
+  final double haloBlur, scale;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    var h = size.height * scale;
+    var w = glyph.width * h / glyph.height;
+    if (w > size.width * scale) {
+      h *= size.width * scale / w;
+      w = size.width * scale;
+    }
+    if (halo != null) canvas.drawCircle(size.center(Offset.zero), size.shortestSide * 0.4, glow(halo!, haloBlur));
+    glyph.paint(canvas, Offset((size.width - w) / 2, (size.height - h) / 2), h, fill: fill, line: ink);
+  }
+
+  @override
+  bool shouldRepaint(GlyphPainter old) =>
+      old.glyph != glyph || old.fill != fill || old.ink != ink || old.halo != halo || old.scale != scale;
+}
+
+/// A compass needle: [north] and [south] halves, each split light and dark,
+/// on a [face] when given.
+class NeedlePainter extends CustomPainter {
+  const NeedlePainter({required this.north, required this.south, this.face, this.rim, this.pin});
+
+  final Color north, south;
+  final Color? face, rim, pin;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2 - 1;
+    if (face != null) canvas.drawCircle(c, r, Paint()..color = face!);
+    if (rim != null) {
+      canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..color = rim!
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+    }
+    final w = r * 0.3, tip = r * 0.82;
+    for (final (dir, color) in [(-1.0, north), (1.0, south)]) {
+      final end = c + Offset(0, dir * tip);
+      canvas
+        ..drawPath(Path()..addPolygon([c - Offset(w, 0), end, c], true), Paint()..color = color)
+        ..drawPath(Path()..addPolygon([c + Offset(w, 0), end, c], true), Paint()..color = shade(color, -0.12));
+    }
+    canvas.drawCircle(c, r * 0.12, Paint()..color = pin ?? shade(south, -0.3));
+  }
+
+  @override
+  bool shouldRepaint(NeedlePainter old) =>
+      old.north != north || old.south != south || old.face != face || old.rim != rim || old.pin != pin;
+}

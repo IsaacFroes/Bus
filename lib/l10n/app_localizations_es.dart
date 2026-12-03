@@ -775,4 +775,45 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get lookCyberpunkSub =>
       'Calles de neón de noche, con coches flotantes en vez de autobuses';
+
+  @override
+  String get lookSeasons => 'Estaciones';
+
+  @override
+  String lookSeasonsSub(String season) {
+    return 'Cambia con la época del año; ahora es $season';
+  }
+
+  @override
+  String get seasonSpring => 'primavera';
+
+  @override
+  String get seasonSummer => 'verano';
+
+  @override
+  String get seasonAutumn => 'otoño';
+
+  @override
+  String get seasonWinter => 'invierno';
+
+  @override
+  String get lookAtlantis => 'Atlántida';
+
+  @override
+  String get lookAtlantisSub =>
+      'Una ciudad hundida bajo el mar, con submarinos en vez de autobuses';
+
+  @override
+  String get lookChristmas => 'Navidad';
+
+  @override
+  String get lookChristmasSub =>
+      'Un pueblo nevado de noche con luces de Navidad, y trineos de renos en vez de autobuses';
+
+  @override
+  String get lookHalloween => 'Halloween';
+
+  @override
+  String get lookHalloweenSub =>
+      'Una ciudad embrujada bajo la luna, con carrozas de calabaza en vez de autobuses';
 }

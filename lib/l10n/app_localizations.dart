@@ -1341,6 +1341,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Neon streets at night, with buses as hover cars'**
   String get lookCyberpunkSub;
+
+  /// No description provided for @lookSeasons.
+  ///
+  /// In en, this message translates to:
+  /// **'Seasons'**
+  String get lookSeasons;
+
+  /// No description provided for @lookSeasonsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes with the time of year; it\'s {season} now'**
+  String lookSeasonsSub(String season);
+
+  /// No description provided for @seasonSpring.
+  ///
+  /// In en, this message translates to:
+  /// **'spring'**
+  String get seasonSpring;
+
+  /// No description provided for @seasonSummer.
+  ///
+  /// In en, this message translates to:
+  /// **'summer'**
+  String get seasonSummer;
+
+  /// No description provided for @seasonAutumn.
+  ///
+  /// In en, this message translates to:
+  /// **'autumn'**
+  String get seasonAutumn;
+
+  /// No description provided for @seasonWinter.
+  ///
+  /// In en, this message translates to:
+  /// **'winter'**
+  String get seasonWinter;
+
+  /// No description provided for @lookAtlantis.
+  ///
+  /// In en, this message translates to:
+  /// **'Atlantis'**
+  String get lookAtlantis;
+
+  /// No description provided for @lookAtlantisSub.
+  ///
+  /// In en, this message translates to:
+  /// **'A sunken city under the sea, with buses as submarines'**
+  String get lookAtlantisSub;
+
+  /// No description provided for @lookChristmas.
+  ///
+  /// In en, this message translates to:
+  /// **'Christmas'**
+  String get lookChristmas;
+
+  /// No description provided for @lookChristmasSub.
+  ///
+  /// In en, this message translates to:
+  /// **'A snowy town at night with fairy lights, and buses as reindeer sleighs'**
+  String get lookChristmasSub;
+
+  /// No description provided for @lookHalloween.
+  ///
+  /// In en, this message translates to:
+  /// **'Halloween'**
+  String get lookHalloween;
+
+  /// No description provided for @lookHalloweenSub.
+  ///
+  /// In en, this message translates to:
+  /// **'A haunted town under the moon, with buses as pumpkin coaches'**
+  String get lookHalloweenSub;
 }
 
 class _AppLocalizationsDelegate

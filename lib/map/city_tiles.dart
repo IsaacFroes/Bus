@@ -176,13 +176,22 @@ class CityTilePainter {
                 ..maskFilter = outlineBlur > 0 ? MaskFilter.blur(BlurStyle.normal, outlineBlur) : null,
             );
           }
-        case LineLayer(:final kinds, :final color, :final width, :final level, :final cap, :final dash, :final blur):
+        case LineLayer(
+            :final kinds,
+            :final color,
+            :final width,
+            :final level,
+            :final cap,
+            :final dash,
+            :final dashOffset,
+            :final blur,
+          ):
           final w = width.at(z);
           if (w <= 0) continue;
           final path = pathOf(kinds, close: false, level: level);
           if (path == null) continue;
           canvas.drawPath(
-            dash == null ? path : _dashed(path, dash),
+            dash == null ? path : _dashed(path, dash, dashOffset),
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeWidth = w
@@ -273,14 +282,18 @@ class CityTilePainter {
     return top + (bottom - top) * sy;
   }
 
-  /// [source] cut into dashes; each line starts with a dash, so tiles agree.
-  static Path _dashed(Path source, List<double> dash) {
+  /// [source] cut into dashes; each line starts [offset] into the pattern,
+  /// so tiles agree.
+  static Path _dashed(Path source, List<double> dash, double offset) {
     final out = Path();
+    final period = dash.fold(0.0, (a, b) => a + b) * (dash.length.isOdd ? 2 : 1);
     for (final metric in source.computeMetrics()) {
-      var d = 0.0;
+      var d = -(offset % period);
       for (var i = 0; d < metric.length; i++) {
         final length = dash[i % dash.length];
-        if (i.isEven) out.addPath(metric.extractPath(d, math.min(d + length, metric.length)), Offset.zero);
+        if (i.isEven && d + length > 0) {
+          out.addPath(metric.extractPath(math.max(d, 0), math.min(d + length, metric.length)), Offset.zero);
+        }
         d += length;
       }
     }

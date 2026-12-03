@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../map/map_style.dart';
+import 'atlantis.dart';
+import 'christmas.dart';
 import 'classic.dart';
 import 'cyberpunk.dart';
+import 'halloween.dart';
 import 'mine.dart';
 import 'pixel.dart';
+import 'seasons.dart';
 import 'space.dart';
 import 'western.dart';
 
@@ -15,7 +19,18 @@ abstract class AppLook {
   const AppLook();
 
   /// Every look, the default first.
-  static const all = <AppLook>[ClassicLook(), WesternLook(), SpaceLook(), MineLook(), PixelLook(), CyberpunkLook()];
+  static const all = <AppLook>[
+    ClassicLook(),
+    SeasonsLook(),
+    WesternLook(),
+    SpaceLook(),
+    AtlantisLook(),
+    MineLook(),
+    PixelLook(),
+    CyberpunkLook(),
+    ChristmasLook(),
+    HalloweenLook(),
+  ];
 
   static AppLook byId(String id) => all.firstWhere((l) => l.id == id, orElse: () => all.first);
 

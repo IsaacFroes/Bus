@@ -11,7 +11,11 @@ void main() {
     expect(packages.where((p) => p.startsWith('Noto Emoji')), hasLength(1));
     for (final entry in entries) {
       final text = entry.paragraphs.map((p) => p.text).join(' ');
-      expect(text, anyOf(contains('SIL OPEN FONT LICENSE'), contains('Open Database Licence')), reason: '${entry.packages}');
+      expect(
+        text,
+        anyOf(contains('SIL OPEN FONT LICENSE'), contains('Apache License'), contains('Open Database Licence')),
+        reason: '${entry.packages}',
+      );
     }
   });
 }

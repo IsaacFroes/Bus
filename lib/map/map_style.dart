@@ -88,6 +88,7 @@ class LineLayer extends MapLayer {
     this.level = LevelFilter.ground,
     this.cap = StrokeCap.round,
     this.dash,
+    this.dashOffset = 0,
     this.blur = 0,
   });
 
@@ -98,6 +99,10 @@ class LineLayer extends MapLayer {
 
   /// Dash and gap lengths in pixels, repeating; null for a solid line.
   final List<double>? dash;
+
+  /// How far along the [dash] pattern lines start: lines dashed alike but
+  /// offset take turns (fairy lights in three colours).
+  final double dashOffset;
 
   /// Blurs the line this much (a glow); 0 keeps it sharp.
   final double blur;

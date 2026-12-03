@@ -8,6 +8,7 @@ import 'package:salamanca_bus/map/city_map.dart';
 import 'package:salamanca_bus/map/city_tiles.dart';
 import 'package:salamanca_bus/map/map_style.dart';
 import 'package:salamanca_bus/themes/app_look.dart';
+import 'package:salamanca_bus/themes/seasons.dart';
 
 /// The tile at zoom [z] holding [lat], [lon].
 (int, int) tileAt(double lat, double lon, int z) {
@@ -63,13 +64,14 @@ void main() {
   });
 
   test('every theme draws its map, with its patterns and paper ready', () async {
-    for (final look in AppLook.all) {
+    // Every season of Seasons, not only today's.
+    for (final look in [...AppLook.all, for (final season in Season.values) SeasonsLook(season)]) {
       for (final brightness in [?look.brightness] + (look.brightness == null ? Brightness.values : [])) {
         final style = look.mapStyle(brightness);
         await style.decor?.prepare();
         for (final layer in style.layers) {
           if (layer case AreaLayer(:final pattern?)) {
-            expect(style.decor!.pattern(pattern), isNotNull, reason: '${look.id} pattern $pattern');
+            expect(style.decor!.pattern(pattern), isNotNull, reason: '${style.id} pattern $pattern');
           }
         }
         final painter = CityTilePainter(map, style);

@@ -24,8 +24,10 @@ targeting Android and Windows, with iOS planned.
   with its arrival time and distance, updated while the app is closed (see below).
 - Maps work offline: the city's map is built into the app and drawn on the phone (see below).
 - Themes restyle the whole app, its map and its buses: Classic (Material, light or dark like
-  the phone), Western (horse-drawn wagons on an old map), Space (rockets on a star chart), Mine
-  carts (carts in tunnels, in blocks), Pixel (a retro game world) and Cyberpunk (neon at night).
+  the phone), Seasons (changes with the time of year), Western (horse-drawn wagons on an old
+  map), Space (rockets on a star chart), Atlantis (submarines in a sunken city), Mine carts
+  (carts in tunnels, in blocks), Pixel (a retro game world), Cyberpunk (neon at night),
+  Christmas (reindeer sleighs in a snowy town) and Halloween (pumpkin coaches under the moon).
 - Maps stay north-up by default; the compass button toggles rotation.
 - Buses move smoothly on every map between live updates (see below).
 - Pull a list down to refresh it (live data refreshes on its own too).
@@ -147,9 +149,18 @@ compass. Settings picks one; it's kept in the app's preferences and carried in t
 (`AppLook.of(context)`), so maps and markers follow it. Adding a theme means a new `AppLook`
 subclass, its entry in `AppLook.all`, and its name and description in the translations.
 [lib/themes/kit.dart](lib/themes/kit.dart) has what they share: text and component themes,
-pixel-art sprites, centred labels for markers.
+pixel-art sprites, centred labels, drawings and compass needles for markers.
+[lib/themes/drift.dart](lib/themes/drift.dart) makes things drift over the map (snow, petals,
+leaves, bubbles); it stays still when the phone asks for less motion.
 
 - **Classic**: Material blue, OpenStreetMap's colours, light or dark like the phone.
+- **Seasons**: light, in Nunito with Fredoka for titles. It follows the date: spring from 20
+  March, summer from 21 June, autumn from 22 September, winter from 21 December, and Settings
+  says which it is. Each season has its own colours and map (blossom in the parks and pink
+  avenues; sunny yellow roads and glinting water; russet roads and fallen leaves; snow, pines
+  and ice). Buses are buses seen from the side, dressed for the season on the roof (flowers, a
+  surfboard, leaves, snow); stops are flowers, suns, leaves or snowflakes; petals, leaves or
+  snow drift over the map in spring, autumn and winter, and the sun glares in summer.
 - **Western**: light only. The UI is parchment and ink, set in IM Fell English with Rye for
   titles and line numbers. The map uses the same data drawn by hand: lines wobble slightly
   (noise in map coordinates, so it lines up across tiles), fields, woods, water and buildings
@@ -170,19 +181,38 @@ pixel-art sprites, centred labels for markers.
 - **Cyberpunk**: dark, in Chakra Petch, with cut corners. A grid under the map, neon edges on
   the main roads and landmarks, scanlines over it. Buses are hover cars trailing light along
   their heading; stops are hexagons, the user a targeting reticle.
+- **Atlantis**: dark, in Nunito with Cinzel for titles. The city on the sea floor: sand roads,
+  ruins edged in sea light, kelp in the parks, golden temples for landmarks, the river a
+  glowing trench, light rippling over everything (a texture made on the phone) and slanting
+  down from the surface, bubbles rising. Buses are submarines with their number in a porthole;
+  stops are portholes, the user a jellyfish, the compass a trident.
+- **Christmas**: dark, in Nunito with Mountains of Christmas for titles. A snowy town at night:
+  white roofs, cleared streets between snowbanks, fairy lights in four colours along the main
+  streets, landmarks lit gold, a frozen river, snow falling. Buses are sleighs pulled by a
+  reindeer; stops are baubles, the user a Christmas tree (a present for a picked spot).
+- **Halloween**: dark, in Nunito with Creepster for titles. A haunted town: lanterns down the
+  main streets, lit windows, graveyards and bare trees, murky water glowing at its edges, fog,
+  and the full moon with bats. Buses are pumpkin coaches; stops are tombstones, the user a
+  ghost (a jack-o'-lantern for a picked spot).
 
 `MapStyle` adds, besides colours and widths: fill patterns, dashes, glows (blurred lines,
 outlines and name halos), a `wobble` amount, `pixel` (draw the map in blocks, one pixel each,
 then scale it up sharply, with the names drawn crisp on top), and a `MapDecor` that makes
-pattern shaders and paints under and over each tile. Pixel-art styles take their patterns from
-sprites, one cell per block ([lib/themes/pixel_decor.dart](lib/themes/pixel_decor.dart)).
+pattern shaders and paints under and over each tile. Lines can start partway into their dash
+pattern, so lines dashed alike take turns (the fairy lights). Pixel-art styles take their
+patterns from sprites, one cell per block ([lib/themes/pixel_decor.dart](lib/themes/pixel_decor.dart));
+smooth ones draw theirs as vectors, optionally with a seamless texture made off the main thread
+(fog, caustics) and bits scattered on each tile ([lib/themes/vector_decor.dart](lib/themes/vector_decor.dart)).
 
 The drawings come from Noto Emoji's monochrome font: [tool/build_art.py](tool/build_art.py)
-extracts glyphs as path data into `lib/themes/glyphs.dart` (`pip install fonttools`, then
-`python tool/build_art.py`). Everything else (wagons, rockets, carts, sprites, patterns) is
-drawn in code. Fonts are in `assets/fonts`, unmodified from Google Fonts; all of them, and Noto
-Emoji, are under the SIL Open Font License. The licence texts are in `assets/licenses`, and the app shows them, with the
-OpenStreetMap notice, under Settings > Open-source licences.
+extracts glyphs as path data into `lib/themes/glyphs.dart` (`pip install fonttools numpy
+pillow scipy`, then `python tool/build_art.py`); where a drawing's lines leave nothing to fill
+behind them, its silhouette is traced from a rasterised copy. Everything else (wagons, rockets,
+carts, sleighs, submarines, sprites, patterns) is drawn in code. Fonts are in `assets/fonts`,
+unmodified from Google Fonts; Mountains of Christmas is under the Apache License 2.0, and all
+the others, and Noto Emoji, under the SIL Open Font License. The licence texts are in
+`assets/licenses`, and the app shows them, with the OpenStreetMap notice, under Settings >
+Open-source licences.
 
 ### Moving buses
 
@@ -396,8 +426,9 @@ lib/
   location.dart     device location
   metro.dart        metropolitan lines, timetable rules, holiday/school calendar
   map/              offline base map: file reader, tile renderer, styles
-  themes/           app themes (AppLook): Classic, Western, Space, Mine carts, Pixel,
-                    Cyberpunk; their shared kit and drawings
+  themes/           app themes (AppLook): Classic, Seasons, Western, Space, Atlantis, Mine
+                    carts, Pixel, Cyberpunk, Christmas, Halloween; their shared kit,
+                    decor and drawings
   screens/          favorites, nearby, lines, line detail, stop detail, live map, search
   widgets/          map helpers, line badges, arrival rows, auto-refresh
 ```
