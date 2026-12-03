@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
+import '../l10n/app_localizations.dart';
 import '../map/map_style.dart';
 import '../widgets/line_badge.dart';
 import 'app_look.dart';
@@ -16,6 +17,12 @@ class ClassicLook extends AppLook {
 
   @override
   String get id => 'classic';
+
+  @override
+  String title(AppLocalizations t) => t.lookClassic;
+
+  @override
+  String subtitle(AppLocalizations t) => t.lookClassicSub;
 
   @override
   ThemeData theme(Brightness brightness) => withLook(ThemeData(colorSchemeSeed: _seed, brightness: brightness));

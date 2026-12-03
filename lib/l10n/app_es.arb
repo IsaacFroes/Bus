@@ -198,5 +198,13 @@
   "lookClassic": "Clásico",
   "lookClassicSub": "Los colores de OpenStreetMap, claro u oscuro como el móvil",
   "lookWestern": "Oeste",
-  "lookWesternSub": "Un mapa antiguo del Lejano Oeste, con carretas de caballos"
+  "lookWesternSub": "Un mapa antiguo del Lejano Oeste, con carretas de caballos",
+  "lookSpace": "Espacio",
+  "lookSpaceSub": "Una carta estelar de la ciudad, con cohetes en vez de autobuses",
+  "lookMine": "Vagonetas",
+  "lookMineSub": "Túneles y raíles bajo tierra, con vagonetas en vez de autobuses",
+  "lookPixel": "Píxel",
+  "lookPixelSub": "Un mundo de videojuego retro en píxeles grandes, con autobuses pixelados",
+  "lookCyberpunk": "Cyberpunk",
+  "lookCyberpunkSub": "Calles de neón de noche, con coches flotantes en vez de autobuses"
 }

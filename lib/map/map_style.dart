@@ -28,6 +28,9 @@ class ZoomCurve {
 
   /// The same sizes, but no bigger than [max] (text).
   ZoomCurve capped(double max) => _Capped(this, max);
+
+  /// The same sizes, but only from [zoom] on.
+  ZoomCurve from(int zoom) => ZoomCurve([(zoom, at(zoom)), ...stops.where((s) => s.$1 > zoom)]);
 }
 
 class _Capped extends ZoomCurve {
@@ -50,21 +53,26 @@ sealed class MapLayer {
 class AreaLayer extends MapLayer {
   const AreaLayer(
     super.kinds, {
-    required this.fill,
+    this.fill,
     this.pattern,
     this.outline,
     this.outlineWidth = 1,
     this.outlineMinZoom = 15,
+    this.outlineBlur = 0,
     this.minZoom = 0,
   });
 
-  final Color fill;
+  /// Null leaves the inside unpainted (an outline only).
+  final Color? fill;
 
   /// A [MapDecor.pattern] painted over the fill.
   final String? pattern;
   final Color? outline;
   final double outlineWidth;
   final int outlineMinZoom;
+
+  /// Blurs the outline this much (a glow); 0 keeps it sharp.
+  final double outlineBlur;
   final int minZoom;
 }
 
@@ -80,6 +88,7 @@ class LineLayer extends MapLayer {
     this.level = LevelFilter.ground,
     this.cap = StrokeCap.round,
     this.dash,
+    this.blur = 0,
   });
 
   final Color color;
@@ -89,6 +98,9 @@ class LineLayer extends MapLayer {
 
   /// Dash and gap lengths in pixels, repeating; null for a solid line.
   final List<double>? dash;
+
+  /// Blurs the line this much (a glow); 0 keeps it sharp.
+  final double blur;
 }
 
 /// How names of one kind look.
@@ -103,6 +115,7 @@ class LabelLook {
     this.letterSpacing = 0,
     this.upperCase = false,
     this.fontFamily,
+    this.haloBlur = 0,
   });
 
   final Color color, halo;
@@ -110,6 +123,9 @@ class LabelLook {
   /// Font size by zoom; 0 hides the name at that zoom.
   final ZoomCurve size;
   final double haloWidth;
+
+  /// Blurs the halo this much, so it glows; 0 keeps it sharp.
+  final double haloBlur;
   final FontWeight weight;
   final bool italic;
   final double letterSpacing;
@@ -126,6 +142,7 @@ class MapStyle {
     required this.layers,
     required this.labels,
     this.wobble = 0,
+    this.pixel = 0,
     this.decor,
   });
 
@@ -138,6 +155,12 @@ class MapStyle {
   /// How far, in pixels, lines stray from their path, as if drawn by hand
   /// (0: exact).
   final double wobble;
+
+  /// Draws the map in square blocks this many pixels wide, as pixel art,
+  /// with sharp names on top. It must divide the tile size (256); 0 draws
+  /// smoothly. Such styles' [MapDecor] patterns and drawing work in blocks
+  /// too.
+  final double pixel;
 
   /// Textures and extra drawing, for styles that need them.
   final MapDecor? decor;
@@ -154,6 +177,10 @@ abstract class MapDecor {
 
   /// The fill pattern called [name], once prepared.
   Shader? pattern(String name);
+
+  /// Paints on tile [tx], [ty] at zoom [z] after its background, before
+  /// anything else.
+  void paintUnder(Canvas canvas, int z, int tx, int ty) {}
 
   /// Paints over tile [tx], [ty] at zoom [z], under the names.
   void paintOver(Canvas canvas, int z, int tx, int ty) {}

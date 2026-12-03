@@ -625,5 +625,13 @@
   "lookClassic": "Classic",
   "lookClassicSub": "OpenStreetMap's colours, light or dark like your phone",
   "lookWestern": "Western",
-  "lookWesternSub": "An old map of the Wild West, with horse-drawn wagons"
+  "lookWesternSub": "An old map of the Wild West, with horse-drawn wagons",
+  "lookSpace": "Space",
+  "lookSpaceSub": "A star chart of the city, with buses as rockets",
+  "lookMine": "Mine carts",
+  "lookMineSub": "Tunnels and rails underground, with buses as mine carts",
+  "lookPixel": "Pixel",
+  "lookPixelSub": "A retro game world in big pixels, with pixel buses",
+  "lookCyberpunk": "Cyberpunk",
+  "lookCyberpunkSub": "Neon streets at night, with buses as hover cars"
 }

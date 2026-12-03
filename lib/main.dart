@@ -42,6 +42,13 @@ Stream<LicenseEntry> bundledLicenses() async* {
   for (final (packages, file) in [
     (['Rye font'], 'Rye-OFL.txt'),
     (['IM FELL English font'], 'IMFellEnglish-OFL.txt'),
+    (['Orbitron font'], 'Orbitron-OFL.txt'),
+    (['Exo 2 font'], 'Exo2-OFL.txt'),
+    (['Pixelify Sans font'], 'PixelifySans-OFL.txt'),
+    (['Press Start 2P font'], 'PressStart2P-OFL.txt'),
+    (['VT323 font'], 'VT323-OFL.txt'),
+    (['Chakra Petch font'], 'ChakraPetch-OFL.txt'),
+    (['Share Tech Mono font'], 'ShareTechMono-OFL.txt'),
     (['Noto Emoji drawings (horse, star)'], 'NotoEmoji-OFL.txt'),
   ]) {
     yield LicenseEntryWithLineBreaks(packages, await rootBundle.loadString('assets/licenses/$file'));

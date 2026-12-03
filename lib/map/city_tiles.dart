@@ -28,14 +28,78 @@ class CityTilePainter {
 
   /// Paints tile [tx], [ty] at zoom [z] onto [canvas], [tileSize] wide.
   void paint(Canvas canvas, int z, int tx, int ty) {
+    paintBase(canvas, z, tx, ty);
+    paintLabels(canvas, z, tx, ty);
+  }
+
+  /// Tile [tx], [ty] at zoom [z] as an image, [pixelRatio] device pixels
+  /// per logical one. Each drawing goes through [step], which can drop it
+  /// (returning null, and so null here) when the tile isn't wanted anymore.
+  Future<ui.Image?> render(
+    int z,
+    int tx,
+    int ty,
+    double pixelRatio, {
+    Future<ui.Picture?> Function(ui.Picture Function() draw)? step,
+  }) async {
+    step ??= (draw) async => draw();
+    ui.Picture record(void Function(Canvas) draw) {
+      final recorder = ui.PictureRecorder();
+      draw(Canvas(recorder));
+      return recorder.endRecording();
+    }
+
+    // Pixel art: the map drawn one pixel per block, then blown up.
+    ui.Image? blocks;
+    final block = style.pixel;
+    if (block > 0) {
+      final picture = await step(() => record((c) {
+            c.scale(1 / block);
+            paintBase(c, z, tx, ty);
+          }));
+      if (picture == null) return null;
+      final side = (tileSize / block).round();
+      blocks = await picture.toImage(side, side);
+      picture.dispose();
+    }
+    final picture = await step(() => record((c) {
+          c.scale(pixelRatio);
+          if (blocks == null) {
+            paintBase(c, z, tx, ty);
+          } else {
+            c.drawImageRect(
+              blocks,
+              Rect.fromLTWH(0, 0, blocks.width.toDouble(), blocks.height.toDouble()),
+              const Rect.fromLTWH(0, 0, tileSize, tileSize),
+              Paint()..filterQuality = FilterQuality.none,
+            );
+          }
+          paintLabels(c, z, tx, ty);
+        }));
+    if (picture == null) {
+      blocks?.dispose();
+      return null;
+    }
+    final side = (tileSize * pixelRatio).round();
+    final image = await picture.toImage(side, side);
+    picture.dispose();
+    blocks?.dispose();
+    return image;
+  }
+
+  /// The map's features, without names.
+  void paintBase(Canvas canvas, int z, int tx, int ty) {
     final unitsLog2 = map.zoomBits - z;
     final tileUnits = math.pow(2, unitsLog2).toDouble();
     final scale = tileSize / tileUnits;
     final x0 = tx * tileUnits - map.originX;
     final y0 = ty * tileUnits - map.originY;
+    // Pixel art keeps its colours pure: no smoothed edges.
+    final smooth = style.pixel == 0;
 
     canvas.clipRect(const Rect.fromLTWH(0, 0, tileSize, tileSize));
     canvas.drawColor(style.background, BlendMode.src);
+    style.decor?.paintUnder(canvas, z, tx, ty);
 
     // Features reaching into the tile, with room for wide lines.
     final pad = 32 / scale;
@@ -78,24 +142,41 @@ class CityTilePainter {
             :final outline,
             :final outlineWidth,
             :final outlineMinZoom,
+            :final outlineBlur,
             :final minZoom,
           ):
           if (z < minZoom) continue;
           final path = pathOf(kinds, close: true);
           if (path == null) continue;
-          canvas.drawPath(path, Paint()..color = fill);
+          if (fill != null) {
+            canvas.drawPath(
+              path,
+              Paint()
+                ..color = fill
+                ..isAntiAlias = smooth,
+            );
+          }
           final shader = pattern == null ? null : style.decor?.pattern(pattern);
-          if (shader != null) canvas.drawPath(path, Paint()..shader = shader);
+          if (shader != null) {
+            canvas.drawPath(
+              path,
+              Paint()
+                ..shader = shader
+                ..isAntiAlias = smooth,
+            );
+          }
           if (outline != null && z >= outlineMinZoom) {
             canvas.drawPath(
               path,
               Paint()
                 ..style = PaintingStyle.stroke
                 ..strokeWidth = outlineWidth
-                ..color = outline,
+                ..color = outline
+                ..isAntiAlias = smooth
+                ..maskFilter = outlineBlur > 0 ? MaskFilter.blur(BlurStyle.normal, outlineBlur) : null,
             );
           }
-        case LineLayer(:final kinds, :final color, :final width, :final level, :final cap, :final dash):
+        case LineLayer(:final kinds, :final color, :final width, :final level, :final cap, :final dash, :final blur):
           final w = width.at(z);
           if (w <= 0) continue;
           final path = pathOf(kinds, close: false, level: level);
@@ -107,13 +188,27 @@ class CityTilePainter {
               ..strokeWidth = w
               ..strokeCap = cap
               ..strokeJoin = StrokeJoin.round
-              ..color = color,
+              ..color = color
+              ..isAntiAlias = smooth
+              ..maskFilter = blur > 0 ? MaskFilter.blur(BlurStyle.normal, blur) : null,
           );
       }
     }
 
     style.decor?.paintOver(canvas, z, tx, ty);
-    _paintLabels(canvas, z, x0, y0, tileUnits, scale);
+  }
+
+  /// The map's names, over [paintBase].
+  void paintLabels(Canvas canvas, int z, int tx, int ty) {
+    final tileUnits = math.pow(2, map.zoomBits - z).toDouble();
+    _paintLabels(
+      canvas,
+      z,
+      tx * tileUnits - map.originX,
+      ty * tileUnits - map.originY,
+      tileUnits,
+      tileSize / tileUnits,
+    );
   }
 
   /// Adds feature [i]'s rings to [path], in tile pixels, leaving out points
@@ -245,7 +340,8 @@ class CityTilePainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = look.haloWidth * 2
         ..strokeJoin = StrokeJoin.round
-        ..color = look.halo,
+        ..color = look.halo
+        ..maskFilter = look.haloBlur > 0 ? MaskFilter.blur(BlurStyle.normal, look.haloBlur) : null,
     ));
     return _paragraphs[key] = (halo, build(textStyle(color: look.color)));
   }
@@ -296,23 +392,20 @@ class CityTileImage extends ImageProvider<CityTileImage> {
     unawaited(cancelLoading?.then((_) => cancelled = true));
     final map = await CityMap.load();
     await style.decor?.prepare();
-    // One tile per turn of the event loop, so frames keep coming while a
+    final painter = _painters[style.id] ??= CityTilePainter(map, style);
+    // One drawing per turn of the event loop, so frames keep coming while a
     // screenful of tiles is drawn.
-    final picture = await SchedulerBinding.instance.scheduleTask(() {
-      if (cancelled) return null;
-      final painter = _painters[style.id] ??= CityTilePainter(map, style);
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder)..scale(pixelRatio);
-      painter.paint(canvas, z, x, y);
-      return recorder.endRecording();
-    }, Priority.animation);
-    if (picture == null) {
+    final image = await painter.render(
+      z,
+      x,
+      y,
+      pixelRatio,
+      step: (draw) => SchedulerBinding.instance.scheduleTask(() => cancelled ? null : draw(), Priority.animation),
+    );
+    if (image == null) {
       scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(this));
       return ImageInfo(image: await _blank());
     }
-    final side = (tileSize * pixelRatio).round();
-    final image = await picture.toImage(side, side);
-    picture.dispose();
     return ImageInfo(image: image, debugLabel: '$this');
   }
 

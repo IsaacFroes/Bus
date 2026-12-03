@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
+import '../l10n/app_localizations.dart';
 import '../map/city_map.dart';
 import '../map/city_tiles.dart' show tileSize;
 import '../map/map_style.dart';
@@ -30,6 +31,12 @@ class WesternLook extends AppLook {
 
   @override
   String get id => 'western';
+
+  @override
+  String title(AppLocalizations t) => t.lookWestern;
+
+  @override
+  String subtitle(AppLocalizations t) => t.lookWesternSub;
 
   @override
   Brightness? get brightness => Brightness.light;

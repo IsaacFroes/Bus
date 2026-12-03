@@ -75,9 +75,9 @@ void main() {
         final painter = CityTilePainter(map, style);
         for (var z = 11; z <= 20; z++) {
           final (x, y) = tileAt(40.96500, -5.66400, z);
-          final recorder = ui.PictureRecorder();
-          painter.paint(Canvas(recorder), z, x, y);
-          final image = await recorder.endRecording().toImage(256, 256);
+          // As the app does: pixel-art styles take two steps.
+          final image = await painter.render(z, x, y, 2);
+          expect(image!.width, 512);
           image.dispose();
         }
       }

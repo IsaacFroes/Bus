@@ -747,4 +747,32 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get lookWesternSub =>
       'Un mapa antiguo del Lejano Oeste, con carretas de caballos';
+
+  @override
+  String get lookSpace => 'Espacio';
+
+  @override
+  String get lookSpaceSub =>
+      'Una carta estelar de la ciudad, con cohetes en vez de autobuses';
+
+  @override
+  String get lookMine => 'Vagonetas';
+
+  @override
+  String get lookMineSub =>
+      'Túneles y raíles bajo tierra, con vagonetas en vez de autobuses';
+
+  @override
+  String get lookPixel => 'Píxel';
+
+  @override
+  String get lookPixelSub =>
+      'Un mundo de videojuego retro en píxeles grandes, con autobuses pixelados';
+
+  @override
+  String get lookCyberpunk => 'Cyberpunk';
+
+  @override
+  String get lookCyberpunkSub =>
+      'Calles de neón de noche, con coches flotantes en vez de autobuses';
 }

@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
 import '../map/map_style.dart';
 import 'classic.dart';
+import 'cyberpunk.dart';
+import 'mine.dart';
+import 'pixel.dart';
+import 'space.dart';
 import 'western.dart';
 
 /// A theme for the whole app: its colours and fonts, its map, and how buses,
@@ -10,7 +15,7 @@ abstract class AppLook {
   const AppLook();
 
   /// Every look, the default first.
-  static const all = <AppLook>[ClassicLook(), WesternLook()];
+  static const all = <AppLook>[ClassicLook(), WesternLook(), SpaceLook(), MineLook(), PixelLook(), CyberpunkLook()];
 
   static AppLook byId(String id) => all.firstWhere((l) => l.id == id, orElse: () => all.first);
 
@@ -19,6 +24,12 @@ abstract class AppLook {
 
   /// Stored in settings.
   String get id;
+
+  /// Its name in Settings.
+  String title(AppLocalizations t);
+
+  /// What it looks like, in a line.
+  String subtitle(AppLocalizations t);
 
   /// Null when it follows the phone's light or dark mode; otherwise the
   /// only brightness it has.

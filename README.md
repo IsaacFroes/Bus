@@ -24,7 +24,8 @@ targeting Android and Windows, with iOS planned.
   with its arrival time and distance, updated while the app is closed (see below).
 - Maps work offline: the city's map is built into the app and drawn on the phone (see below).
 - Themes restyle the whole app, its map and its buses: Classic (Material, light or dark like
-  the phone) and Western (an old parchment map, with buses as horse-drawn wagons).
+  the phone), Western (horse-drawn wagons on an old map), Space (rockets on a star chart), Mine
+  carts (carts in tunnels, in blocks), Pixel (a retro game world) and Cyberpunk (neon at night).
 - Maps stay north-up by default; the compass button toggles rotation.
 - Buses move smoothly on every map between live updates (see below).
 - Pull a list down to refresh it (live data refreshes on its own too).
@@ -144,7 +145,9 @@ A theme (`AppLook`, in [lib/themes](lib/themes)) is the whole skin: the app's `T
 (colours and fonts), its `MapStyle`, and the widgets for buses, stops, the user's spot and the
 compass. Settings picks one; it's kept in the app's preferences and carried in the theme
 (`AppLook.of(context)`), so maps and markers follow it. Adding a theme means a new `AppLook`
-subclass, its entry in `AppLook.all`, and its name in the translations.
+subclass, its entry in `AppLook.all`, and its name and description in the translations.
+[lib/themes/kit.dart](lib/themes/kit.dart) has what they share: text and component themes,
+pixel-art sprites, centred labels for markers.
 
 - **Classic**: Material blue, OpenStreetMap's colours, light or dark like the phone.
 - **Western**: light only. The UI is parchment and ink, set in IM Fell English with Rye for
@@ -153,15 +156,32 @@ subclass, its entry in `AppLook.all`, and its name in the translations.
   get engraved patterns, and a paper texture and a vignette lie over it. Buses are covered
   wagons in the line's colour pulled by a horse that faces the way they're going; stops are
   inked rings, the picked spot a star, and the compass a compass rose.
+- **Space**: dark. Exo 2, with Orbitron for titles and numbers. Stars behind the map, glowing
+  light lanes down the main roads, water as a violet nebula. Buses are rockets in the line's
+  colour pointing where they're heading, their number in a porthole; stops are beacons, the
+  user a ringed planet, the compass a heading dial.
+- **Mine carts**: dark, in Pixelify Sans. The map is pixel art in 4-pixel blocks, as a mine:
+  streets are tunnels (lit, with rails along the main ones), buildings rock with ore in it,
+  parks moss, water underground lakes. Buses are mine carts carrying ore in the line's colour,
+  facing the way they go; the user is a lantern.
+- **Pixel**: dark menus like a retro game's, in VT323 with Press Start 2P for titles and
+  numbers. The map is a game's world map in 4-pixel blocks: a grassy town with sand streets,
+  red roofs, pixel trees and waves. Buses are pixel buses; the user is a heart.
+- **Cyberpunk**: dark, in Chakra Petch, with cut corners. A grid under the map, neon edges on
+  the main roads and landmarks, scanlines over it. Buses are hover cars trailing light along
+  their heading; stops are hexagons, the user a targeting reticle.
 
-`MapStyle` adds, besides colours and widths: fill patterns, dashes, a `wobble` amount, and a
-`MapDecor` that makes pattern shaders and paints over each tile.
+`MapStyle` adds, besides colours and widths: fill patterns, dashes, glows (blurred lines,
+outlines and name halos), a `wobble` amount, `pixel` (draw the map in blocks, one pixel each,
+then scale it up sharply, with the names drawn crisp on top), and a `MapDecor` that makes
+pattern shaders and paints under and over each tile. Pixel-art styles take their patterns from
+sprites, one cell per block ([lib/themes/pixel_decor.dart](lib/themes/pixel_decor.dart)).
 
 The drawings come from Noto Emoji's monochrome font: [tool/build_art.py](tool/build_art.py)
 extracts glyphs as path data into `lib/themes/glyphs.dart` (`pip install fonttools`, then
-`python tool/build_art.py`). The rest (wagons, rings, the compass rose, patterns) is drawn in
-code. Fonts are in `assets/fonts`; all of them, and Noto Emoji, are under the SIL Open Font
-License. The licence texts are in `assets/licenses`, and the app shows them, with the
+`python tool/build_art.py`). Everything else (wagons, rockets, carts, sprites, patterns) is
+drawn in code. Fonts are in `assets/fonts`, unmodified from Google Fonts; all of them, and Noto
+Emoji, are under the SIL Open Font License. The licence texts are in `assets/licenses`, and the app shows them, with the
 OpenStreetMap notice, under Settings > Open-source licences.
 
 ### Moving buses
@@ -376,7 +396,8 @@ lib/
   location.dart     device location
   metro.dart        metropolitan lines, timetable rules, holiday/school calendar
   map/              offline base map: file reader, tile renderer, styles
-  themes/           app themes (AppLook): Classic, Western; drawings for them
+  themes/           app themes (AppLook): Classic, Western, Space, Mine carts, Pixel,
+                    Cyberpunk; their shared kit and drawings
   screens/          favorites, nearby, lines, line detail, stop detail, live map, search
   widgets/          map helpers, line badges, arrival rows, auto-refresh
 ```

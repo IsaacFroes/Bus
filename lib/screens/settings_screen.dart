@@ -57,14 +57,8 @@ class SettingsScreen extends StatelessWidget {
                 for (final look in AppLook.all)
                   RadioListTile<String>(
                     value: look.id,
-                    title: Text(switch (look.id) {
-                      'western' => t.lookWestern,
-                      _ => t.lookClassic,
-                    }),
-                    subtitle: Text(switch (look.id) {
-                      'western' => t.lookWesternSub,
-                      _ => t.lookClassicSub,
-                    }),
+                    title: Text(look.title(t)),
+                    subtitle: Text(look.subtitle(t)),
                   ),
               ]),
             ),

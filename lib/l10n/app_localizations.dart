@@ -1293,6 +1293,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'An old map of the Wild West, with horse-drawn wagons'**
   String get lookWesternSub;
+
+  /// No description provided for @lookSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get lookSpace;
+
+  /// No description provided for @lookSpaceSub.
+  ///
+  /// In en, this message translates to:
+  /// **'A star chart of the city, with buses as rockets'**
+  String get lookSpaceSub;
+
+  /// No description provided for @lookMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Mine carts'**
+  String get lookMine;
+
+  /// No description provided for @lookMineSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Tunnels and rails underground, with buses as mine carts'**
+  String get lookMineSub;
+
+  /// No description provided for @lookPixel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel'**
+  String get lookPixel;
+
+  /// No description provided for @lookPixelSub.
+  ///
+  /// In en, this message translates to:
+  /// **'A retro game world in big pixels, with pixel buses'**
+  String get lookPixelSub;
+
+  /// No description provided for @lookCyberpunk.
+  ///
+  /// In en, this message translates to:
+  /// **'Cyberpunk'**
+  String get lookCyberpunk;
+
+  /// No description provided for @lookCyberpunkSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon streets at night, with buses as hover cars'**
+  String get lookCyberpunkSub;
 }
 
 class _AppLocalizationsDelegate
