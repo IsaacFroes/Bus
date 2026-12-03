@@ -1,7 +1,7 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../map/city_map.dart';
 import '../map/map_style.dart';
 import '../widgets/line_badge.dart';
+import 'ambient.dart';
 import 'app_look.dart';
 import 'drift.dart';
 import 'glyphs.dart' as glyphs;
@@ -50,9 +51,17 @@ class AtlantisLook extends AppLook {
   Size busSize({required bool heading}) => _SubmarinePainter.design * 0.8;
 
   @override
-  Widget bus(BuildContext context, String lineRef, double? bearing) => CustomPaint(
-        painter: _SubmarinePainter(lineRef, facingRight: facesRight(bearing, MapCamera.of(context).rotationRad)),
-      );
+  bool get animated => true;
+
+  /// The propeller turns, bubbling.
+  @override
+  Widget bus(BuildContext context, String lineRef, double? bearing) {
+    final right = facesRight(bearing, MapCamera.of(context).rotationRad);
+    return MovingParts(
+      still: _SubmarinePainter(lineRef, facingRight: right),
+      over: (time) => _PropellerPainter(time, facingRight: right, phase: Ambient.phase(lineRef)),
+    );
+  }
 
   @override
   Widget stop(BuildContext context, {Color? color, required bool selected, required double size}) => CustomPaint(
@@ -60,14 +69,24 @@ class AtlantisLook extends AppLook {
         painter: _PortholePainter(color: color, selected: selected),
       );
 
-  /// A glowing jellyfish; an anchor for a picked spot.
+  /// A glowing jellyfish, pulsing as it swims; an anchor for a picked spot.
   @override
-  Widget user(BuildContext context, {required bool manual}) => CustomPaint(
-        size: const Size.square(34),
-        painter: manual
-            ? GlyphPainter(glyphs.anchor, fill: _gold, ink: _ink, halo: _gold.withValues(alpha: 0.6))
-            : GlyphPainter(glyphs.jellyfish, fill: const Color(0xFFFFA6E3), ink: const Color(0xFF2A0A30), halo: const Color(0xCCFF7AD9)),
-      );
+  Widget user(BuildContext context, {required bool manual}) => manual
+      ? CustomPaint(
+          size: const Size.square(34),
+          painter: GlyphPainter(glyphs.anchor, fill: _gold, ink: _ink, halo: _gold.withValues(alpha: 0.6)),
+        )
+      : AmbientMotion(
+          transform: (t) {
+            final pulse = math.sin(t * 2.4);
+            return Matrix4.translationValues(0, -2.2 * math.sin(t * 2.4 - 0.9), 0)
+              ..scaleByDouble(1 + 0.07 * pulse, 1 - 0.07 * pulse, 1, 1);
+          },
+          child: CustomPaint(
+            size: const Size.square(34),
+            painter: GlyphPainter(glyphs.jellyfish, fill: const Color(0xFFFFA6E3), ink: const Color(0xFF2A0A30), halo: const Color(0xCCFF7AD9)),
+          ),
+        );
 
   @override
   Widget compass(BuildContext context, {required double rotation, required bool locked}) => Transform.rotate(
@@ -75,11 +94,15 @@ class AtlantisLook extends AppLook {
         child: CustomPaint(size: const Size.square(30), painter: _TridentPainter(locked: locked)),
       );
 
+  /// An octopus on a bed of sand, swaying with the seaweed, bubbles rising.
+  @override
+  Widget? plazaMayor(BuildContext context) => const AmbientPaint(_OctopusPainter.new);
+
   @override
   Widget? mapOverlay(BuildContext context) => Stack(
         fit: StackFit.expand,
         children: [
-          const IgnorePointer(child: CustomPaint(painter: _RaysPainter())),
+          AmbientPaint(_RaysPainter.new),
           vignette(const Color(0xA0021018), from: 0.5),
           const Drift(bit: _bubble, density: 0.3, minSize: 2, maxSize: 6.5, speed: -24, sway: 6),
         ],
@@ -99,6 +122,79 @@ void _bubble(Canvas canvas, double size, double seed) {
         ..strokeWidth = 0.8,
     )
     ..drawCircle(Offset(-r * 0.35, -r * 0.35), r * 0.22, Paint()..color = Colors.white.withValues(alpha: 0.7));
+}
+
+/// The octopus in Plaza Mayor, 100 units square: on a mound of sand with
+/// a starfish, between two fronds of seaweed, all swaying, bubbles rising
+/// from it now and then.
+class _OctopusPainter extends PartsPainter {
+  _OctopusPainter(super.time) : super(design: const Size.square(100));
+
+  static const _sand = Color(0xFFB89F67);
+
+  /// A frond of seaweed growing [height] up from [root], swaying with [t].
+  static void _frond(Canvas canvas, Offset root, double height, double t, Color color) {
+    final path = Path()..moveTo(root.dx, root.dy);
+    const steps = 4;
+    for (var i = 1; i <= steps; i++) {
+      final f = i / steps;
+      final sway = 5 * f * math.sin(t * 1.1 + f * 2.2);
+      final side = (i.isEven ? 1 : -1) * 3.0;
+      path.quadraticBezierTo(root.dx + sway + side, root.dy - height * (f - 0.5 / steps), root.dx + sway, root.dy - height * f);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    _frond(canvas, const Offset(17, 90), 46, t, const Color(0xFF2FA36B));
+    _frond(canvas, const Offset(85, 91), 36, t + 1.7, const Color(0xFF3BBF7A));
+    canvas.drawPath(
+      Path()
+        ..moveTo(8, 93)
+        ..quadraticBezierTo(50, 76, 92, 93)
+        ..quadraticBezierTo(50, 99, 8, 93),
+      Paint()..shader = ui.Gradient.linear(const Offset(0, 84), const Offset(0, 97), [_sand, shade(_sand, -0.2)]),
+    );
+    // A starfish.
+    final star = Path();
+    for (var k = 0; k < 10; k++) {
+      final a = -math.pi / 2 + k * math.pi / 5;
+      final p = const Offset(74, 90) + Offset(math.cos(a), math.sin(a) * 0.6) * (k.isEven ? 5.5 : 2.2);
+      k == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(star..close(), Paint()..color = const Color(0xFFFF9F43));
+    // The octopus, breathing and swaying on the sand.
+    final glyph = glyphs.octopus;
+    const height = 52.0;
+    final width = glyph.width * height / glyph.height;
+    final breath = math.sin(t * 2);
+    canvas
+      ..save()
+      ..translate(50, 89)
+      ..rotate(0.06 * math.sin(t * 0.9))
+      ..scale(1 - 0.03 * breath, 1 + 0.04 * breath);
+    glyph.paint(canvas, Offset(-width / 2, -height), height, fill: _coral, line: _ink);
+    canvas.restore();
+    // Bubbles from its head, wobbling up.
+    const life = 2.8;
+    for (var i = 0; i < 3; i++) {
+      final p = (t / life + i / 3) % 1;
+      final c = Offset(54 + 3 * math.sin(t * 3 + i * 2) + i * 3, 36 - 34 * p);
+      canvas
+        ..save()
+        ..translate(c.dx, c.dy);
+      _bubble(canvas, 3 + 3 * p, 0.6 + 0.4 * (1 - p));
+      canvas.restore();
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -327,42 +423,86 @@ final _patterns = <PatternArt>[
   ),
 ];
 
-/// Shafts of light slanting down from the surface.
+/// Shafts of light slanting down from the surface, swaying as the surface
+/// moves, and now and then a shoal of fish passing in the gloom.
 class _RaysPainter extends CustomPainter {
-  const _RaysPainter();
+  _RaysPainter(this.time) : super(repaint: time);
+
+  final ValueListenable<double> time;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final t = time.value;
     final w = size.width, h = size.height;
-    for (final (x, width, alpha) in const [(0.12, 40.0, 0.07), (0.38, 70.0, 0.06), (0.6, 30.0, 0.08), (0.84, 55.0, 0.05)]) {
-      final top = x * w;
+    for (final (i, (x, width, alpha)) in const [(0.12, 40.0, 0.07), (0.38, 70.0, 0.06), (0.6, 30.0, 0.08), (0.84, 55.0, 0.05)].indexed) {
+      final top = x * w + 14 * math.sin(t * 0.21 + i * 1.7);
+      final lean = h * (0.3 + 0.04 * math.sin(t * 0.13 + i));
+      final bright = alpha * (0.75 + 0.25 * math.sin(t * 0.5 + i * 2.3));
       final ray = Path()
         ..moveTo(top, 0)
         ..lineTo(top + width, 0)
-        ..lineTo(top + width * 2.2 + h * 0.3, h * 0.8)
-        ..lineTo(top + h * 0.3, h * 0.8)
+        ..lineTo(top + width * 2.2 + lean, h * 0.8)
+        ..lineTo(top + lean, h * 0.8)
         ..close();
       canvas.drawPath(
         ray,
         Paint()
           ..shader = ui.Gradient.linear(
             Offset(top, 0),
-            Offset(top + h * 0.3, h * 0.8),
-            [const Color(0xFFCFFFF6).withValues(alpha: alpha), const Color(0x00CFFFF6)],
+            Offset(top + lean, h * 0.8),
+            [const Color(0xFFCFFFF6).withValues(alpha: bright), const Color(0x00CFFFF6)],
           ),
       );
+    }
+    _shoal(canvas, size, t);
+  }
+
+  // Where each fish swims in the shoal, and how big it is.
+  static const _fish = [(0.0, 0.0, 1.0), (16.0, -9.0, 0.8), (18.0, 8.0, 0.9), (33.0, -2.0, 0.75), (34.0, 13.0, 0.7), (48.0, 5.0, 0.8), (50.0, -11.0, 0.65)];
+
+  /// A shoal crossing the screen for 16 seconds of every 45, first ten
+  /// seconds in; this way and that in turn, at a height of its own.
+  static void _shoal(Canvas canvas, Size size, double t) {
+    const every = 45.0, crossing = 16.0;
+    final n = ((t + every - 10) / every).floor();
+    final into = (t + every - 10) % every;
+    if (into > crossing) return;
+    final leftward = n.isEven;
+    final travel = size.width + 160;
+    final head = leftward ? size.width + 40 - travel * into / crossing : -40 + travel * into / crossing;
+    final y = size.height * (0.4 + 0.3 * ((n * 0.618) % 1)) + 14 * math.sin(into * 0.5);
+    final body = Paint()..color = const Color(0xFF021A22).withValues(alpha: 0.5);
+    for (final (i, (dx, dy, k)) in _fish.indexed) {
+      final c = Offset(head + (leftward ? dx : -dx), y + dy + 2 * math.sin(t * 1.3 + i));
+      final flick = 0.35 * math.sin(t * 9 + i * 1.9);
+      canvas
+        ..save()
+        ..translate(c.dx, c.dy)
+        ..scale(leftward ? 1.3 * k : -1.3 * k, 1.3 * k)
+        ..drawOval(const Rect.fromLTRB(-7, -2.6, 5, 2.6), body)
+        ..translate(4.5, 0)
+        ..rotate(flick)
+        ..drawPath(
+          Path()
+            ..moveTo(0, 0)
+            ..lineTo(5, -3)
+            ..lineTo(5, 3)
+            ..close(),
+          body,
+        )
+        ..restore();
     }
   }
 
   @override
-  bool shouldRepaint(_RaysPainter old) => false;
+  bool shouldRepaint(_RaysPainter old) => old.time != time;
 }
 
 // ---------------------------------------------------------------------------
 // Markers.
 
-/// A submarine in the line's colour, its number in a porthole, bubbles from
-/// its propeller; facing the way it goes.
+/// A submarine in the line's colour, its number in a porthole; facing the
+/// way it goes.
 class _SubmarinePainter extends CustomPainter {
   _SubmarinePainter(this.lineRef, {required this.facingRight});
 
@@ -391,22 +531,7 @@ class _SubmarinePainter extends CustomPainter {
         ..translate(w, 0)
         ..scale(-1, 1);
     }
-    // Bubbles behind.
-    final bubble = Paint()
-      ..color = Colors.white.withValues(alpha: 0.75)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.9;
-    canvas
-      ..drawCircle(const Offset(75, 21), 2, bubble)
-      ..drawCircle(const Offset(78.5, 15), 1.4, bubble)
-      ..drawCircle(const Offset(77, 28), 1.1, bubble);
-
-    // Propeller.
-    canvas
-      ..drawOval(Rect.fromCenter(center: const Offset(69, 23), width: 3.4, height: 13), Paint()..color = _gold)
-      ..drawOval(Rect.fromCenter(center: const Offset(69, 23), width: 3.4, height: 13), ink..strokeWidth = 1);
-
-    // Fins, the hull and the tower.
+    // Fins, the hull and the tower; the propeller is [_PropellerPainter]'s.
     final fins = Path()
       ..moveTo(55, 15)
       ..lineTo(63, 9)
@@ -431,8 +556,10 @@ class _SubmarinePainter extends CustomPainter {
       topLeft: const Radius.circular(5),
       topRight: const Radius.circular(3),
     );
+    // Glows as strokes and gradients, not blurs: there may be fifty of
+    // these on the map.
+    paintHalo(canvas, hull, _aqua.withValues(alpha: 0.35), spread: 5);
     canvas
-      ..drawPath(hull, glow(_aqua.withValues(alpha: 0.35), 4))
       ..drawPath(fins, Paint()..color = shade(color, -0.15))
       ..drawPath(fins, ink..strokeWidth = 1.1)
       ..drawLine(const Offset(32, 5), const Offset(32, 0.8), ink..strokeWidth = 1.5)
@@ -445,10 +572,10 @@ class _SubmarinePainter extends CustomPainter {
         Paint()
           ..shader = ui.Gradient.linear(const Offset(0, 14), const Offset(0, 32), [Colors.white.withValues(alpha: 0.3), Colors.transparent, Colors.black.withValues(alpha: 0.2)], [0, 0.5, 1]),
       )
-      ..drawPath(hull, ink..strokeWidth = 1.2)
-      // A light on the nose.
-      ..drawCircle(const Offset(7.5, 24), 3.5, glow(_aqua.withValues(alpha: 0.9), 3))
-      ..drawCircle(const Offset(7.5, 24), 1.4, Paint()..color = Colors.white);
+      ..drawPath(hull, ink..strokeWidth = 1.2);
+    // A light on the nose.
+    paintGlow(canvas, const Offset(7.5, 24), 8, _aqua.withValues(alpha: 0.9));
+    canvas.drawCircle(const Offset(7.5, 24), 1.4, Paint()..color = Colors.white);
     // A small porthole forward and a big one for the number.
     _porthole(canvas, const Offset(19, 23), 3);
     _porthole(canvas, const Offset(41, 23), 8.2);
@@ -481,6 +608,39 @@ class _SubmarinePainter extends CustomPainter {
   bool shouldRepaint(_SubmarinePainter old) => old.lineRef != lineRef || old.facingRight != facingRight;
 }
 
+/// A submarine's propeller turning, and bubbles streaming from it.
+class _PropellerPainter extends PartsPainter {
+  _PropellerPainter(super.time, {required super.facingRight, required super.phase}) : super(design: _SubmarinePainter.design);
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    const life = 1.8;
+    for (var i = 0; i < 3; i++) {
+      final age = (t / life + i / 3) % 1;
+      final rise = 1 - (1 - age) * (1 - age);
+      canvas.drawCircle(
+        Offset(71.5 + 7 * rise, 23 + (i - 1) * 3 - 10 * age),
+        0.8 + 1.3 * age,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.8 * (1 - age * age))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.9,
+      );
+    }
+    // The blades, seen edge on as they turn.
+    final blade = Rect.fromCenter(center: const Offset(69, 23), width: 3.4, height: 13 * (0.3 + 0.7 * math.cos(t * 9).abs()));
+    canvas
+      ..drawOval(blade, Paint()..color = _gold)
+      ..drawOval(
+        blade,
+        Paint()
+          ..color = _ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      );
+  }
+}
+
 /// A ship's porthole: a riveted brass ring, the glass dark with a ring in
 /// the line's colour, or all that colour when selected.
 class _PortholePainter extends CustomPainter {
@@ -496,8 +656,8 @@ class _PortholePainter extends CustomPainter {
     final r = s / 2 - 1;
     final tint = color ?? _aqua;
     final ring = s * 0.14;
+    paintGlow(canvas, c, r + 6, tint.withValues(alpha: 0.55), solid: (r - 1) / (r + 6));
     canvas
-      ..drawCircle(c, r + 1, glow(tint.withValues(alpha: 0.55), 3))
       ..drawCircle(c, r, Paint()..color = _gold)
       ..drawCircle(c, r - ring, Paint()..color = selected ? tint : const Color(0xFF0A3A48));
     if (!selected) {

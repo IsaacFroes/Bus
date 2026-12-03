@@ -4,6 +4,9 @@ the monochrome Noto Emoji font (SIL Open Font License 1.1).
     pip install fonttools numpy pillow scipy
     python tool/build_art.py
 
+A drawing is a code point, or the name of a glyph the font only reaches
+by a sequence (the astronaut: person, zero-width joiner, rocket).
+
 Each drawing becomes two paths in a box 100 units high: its ink (the lines,
 as the font draws them) and its shape (only the outer contours, filled
 behind the ink so the drawing doesn't show the map through it). Some
@@ -49,11 +52,20 @@ GLYPHS = {
     # Atlantis.
     "jellyfish": (0x1FABC, "A jellyfish."),
     "anchor": (0x2693, "An anchor."),
+    # Hidden in Plaza Mayor (one per theme).
+    "frog": (0x1F438, "A frog's face."),
+    "tulip": (0x1F337, "A tulip."),
+    "parasol": (0x26F1, "A beach umbrella."),
+    "hedgehog": (0x1F994, "A hedgehog."),
+    "penguin": (0x1F427, "A penguin."),
+    "astronaut": ("astronaut", "An astronaut."),
+    "octopus": (0x1F419, "An octopus."),
+    "cat": (0x1F408, "A cat, walking."),
 }
 WEIGHT = 700
 
 # Drawings whose shape is traced from a rasterised silhouette.
-RASTER_SHAPE = {"snowman", "tree", "gift", "pumpkin"}
+RASTER_SHAPE = {"snowman", "tree", "gift", "pumpkin", "tulip", "octopus"}
 
 MOVE, LINE, QUAD, CUBIC, CLOSE = range(5)
 
@@ -210,7 +222,7 @@ def main():
     ]
     for name, (codepoint, doc) in GLYPHS.items():
         rec = Recorder(glyphs)
-        glyphs[cmap[codepoint]].draw(rec)
+        glyphs[codepoint if isinstance(codepoint, str) else cmap[codepoint]].draw(rec)
         pts = [p for c in rec.contours for _, ps in c for p in ps]
         x0, x1 = min(p[0] for p in pts), max(p[0] for p in pts)
         y0, y1 = min(p[1] for p in pts), max(p[1] for p in pts)

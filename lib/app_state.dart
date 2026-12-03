@@ -34,6 +34,7 @@ class AppState extends ChangeNotifier {
   static const _kLook = 'look';
   static const _kShowSchedule = 'showSchedule';
   static const _kAutoUpdate = 'autoUpdate';
+  static const _kAnimations = 'animations';
   static const _kUpdateDismissed = 'updateDismissed';
 
   /// Languages the app speaks, besides following the phone ('system').
@@ -142,6 +143,16 @@ class AppState extends ChangeNotifier {
       default:
         return false;
     }
+  }
+
+  /// Whether maps move: snow, leaves, bobbing buses (Settings). The phone's
+  /// own "remove animations" stops them too.
+  bool animations = true;
+
+  void setAnimations(bool value) {
+    animations = value;
+    _prefs?.setBool(_kAnimations, value);
+    notifyListeners();
   }
 
   /// Whether stop lists add timetabled buses (Settings).
@@ -385,6 +396,7 @@ class AppState extends ChangeNotifier {
     look.value = AppLook.byId(_prefs!.getString(_kLook) ?? '');
     showSchedule = _prefs!.getBool(_kShowSchedule) ?? true;
     autoUpdate = _prefs!.getBool(_kAutoUpdate) ?? true;
+    animations = _prefs!.getBool(_kAnimations) ?? true;
     metroLines = MetroLine.parseAll(await rootBundle.loadString('assets/metro.json'));
     metroStops = MetroStopPlace.index(metroLines);
     _directions = CityDirection.parseAll(

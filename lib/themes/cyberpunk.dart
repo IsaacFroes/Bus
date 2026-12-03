@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -9,7 +10,10 @@ import '../map/city_map.dart';
 import '../map/city_tiles.dart' show tileSize;
 import '../map/map_style.dart';
 import '../widgets/line_badge.dart';
+import 'ambient.dart';
 import 'app_look.dart';
+import 'drift.dart';
+import 'glyphs.dart' as glyphs;
 import 'kit.dart';
 
 const _night = Color(0xFF07060D);
@@ -49,12 +53,18 @@ class CyberpunkLook extends AppLook {
   Size busSize({required bool heading}) => const Size.square(52);
 
   @override
-  Widget bus(BuildContext context, String lineRef, double? bearing) => CustomPaint(
-        painter: _HoverCarPainter(
-          lineRef,
-          heading: bearing == null ? null : screenHeading(bearing, MapCamera.of(context).rotationRad),
-        ),
-      );
+  bool get animated => true;
+
+  /// Hovering: the glow under the car breathes and its thrusters flicker.
+  /// The car itself (with its costly glows) is drawn once, not every frame.
+  @override
+  Widget bus(BuildContext context, String lineRef, double? bearing) {
+    final heading = bearing == null ? null : screenHeading(bearing, MapCamera.of(context).rotationRad);
+    return MovingParts(
+      under: (time) => _ThrusterPainter(time, lineRef, heading: heading, phase: Ambient.phase(lineRef)),
+      still: _HoverCarPainter(lineRef, heading: heading),
+    );
+  }
 
   @override
   Widget stop(BuildContext context, {Color? color, required bool selected, required double size}) => CustomPaint(
@@ -62,10 +72,14 @@ class CyberpunkLook extends AppLook {
         painter: _HexPainter(color: color, selected: selected),
       );
 
+  /// A reticle, slowly turning.
   @override
-  Widget user(BuildContext context, {required bool manual}) => CustomPaint(
-        size: const Size.square(32),
-        painter: _TargetPainter(manual: manual),
+  Widget user(BuildContext context, {required bool manual}) => AmbientMotion(
+        transform: (t) => Matrix4.rotationZ(t * 0.6),
+        child: CustomPaint(
+          size: const Size.square(32),
+          painter: _TargetPainter(manual: manual),
+        ),
       );
 
   @override
@@ -74,11 +88,142 @@ class CyberpunkLook extends AppLook {
         child: CustomPaint(size: const Size.square(30), painter: _ChevronPainter(locked: locked)),
       );
 
-  /// Scanlines and a magenta haze at the edges.
+  /// A hologram of a cat over its projector, turning, flickering, now and
+  /// then glitching.
   @override
-  Widget? mapOverlay(BuildContext context) => const IgnorePointer(
-        child: CustomPaint(painter: _ScanlinePainter(), child: SizedBox.expand()),
+  Widget? plazaMayor(BuildContext context) => const AmbientPaint(_HoloCatPainter.new);
+
+  /// Scanlines and a magenta haze at the edges; a scan sweeping down, and
+  /// a light neon rain.
+  @override
+  Widget? mapOverlay(BuildContext context) => const Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(child: CustomPaint(painter: _ScanlinePainter(), child: SizedBox.expand())),
+          AmbientPaint(_ScanPainter.new),
+          Drift(bit: _rain, density: 0.4, minSize: 7, maxSize: 14, speed: 420, sway: 0, wind: 60, tilt: true),
+        ],
       );
+}
+
+/// The hologram in Plaza Mayor, 100 units square: a cat in cyan light
+/// turning slowly over a projector, in a cone of light, scanlines running
+/// through it, flickering, and now and then glitching in magenta.
+class _HoloCatPainter extends PartsPainter {
+  _HoloCatPainter(super.time) : super(design: const Size.square(100));
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    const base = Offset(50, 88);
+    // Dark round it, as round any projection.
+    paintGlow(canvas, const Offset(50, 56), 50, _night.withValues(alpha: 0.8), solid: 0.55);
+    // The cone of light, widening upwards.
+    canvas.drawPath(
+      Path()..addPolygon(const [Offset(36, 87), Offset(64, 87), Offset(82, 18), Offset(18, 18)], true),
+      Paint()..shader = ui.Gradient.linear(const Offset(0, 87), const Offset(0, 18), [_cyan.withValues(alpha: 0.26), _cyan.withValues(alpha: 0)]),
+    );
+    paintGlow(canvas, const Offset(50, 54), 38, _cyan.withValues(alpha: 0.16));
+    // The projector.
+    final rim = Path()..addOval(Rect.fromCenter(center: base, width: 46, height: 12));
+    paintHalo(canvas, rim, _magenta.withValues(alpha: 0.7), spread: 3);
+    canvas
+      ..drawPath(rim, Paint()..color = _surface)
+      ..drawPath(
+        rim,
+        Paint()
+          ..color = _magenta
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.3,
+      )
+      ..drawOval(Rect.fromCenter(center: base, width: 28, height: 6), Paint()..color = _cyan.withValues(alpha: 0.45))
+      ..drawOval(
+        Rect.fromCenter(center: base, width: 28, height: 6),
+        Paint()
+          ..color = _cyan
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8,
+      );
+    // A ring of data turning round the cat's feet.
+    final ring = Paint()
+      ..color = _cyan.withValues(alpha: 0.7)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+    for (var i = 0; i < 6; i++) {
+      canvas.drawArc(Rect.fromCenter(center: const Offset(50, 80), width: 44, height: 9), t * 0.9 + i * math.pi / 3, 0.55, false, ring);
+    }
+
+    // The cat, turning: drawn narrower as it turns side on, mirrored past.
+    final glyph = glyphs.cat;
+    const height = 54.0;
+    final width = glyph.width * height / glyph.height;
+    final turn = math.cos(t * 0.6);
+    final flicker = 0.82 + 0.18 * math.sin(t * 23) * math.sin(t * 3.1);
+    // A glitch for a moment every few seconds.
+    final glitch = (t % 4.7) < 0.18;
+    const box = Rect.fromLTRB(16, 22, 84, 82);
+    canvas.saveLayer(box, Paint());
+    void cat(Color color, double dx) {
+      canvas
+        ..save()
+        ..translate(50 + dx, 0)
+        ..scale(math.max(turn.abs(), 0.06) * (turn < 0 ? -1 : 1), 1);
+      glyph.paint(canvas, Offset(-width / 2, 80 - height), height, fill: color.withValues(alpha: 0.3 * flicker), line: color.withValues(alpha: flicker));
+      canvas.restore();
+    }
+
+    if (glitch) cat(_magenta, 3);
+    cat(_cyan, glitch ? -2 : 0);
+    // Scanlines through it, drifting down.
+    final cut = Paint()
+      ..blendMode = BlendMode.dstOut
+      ..color = const Color(0x99000000)
+      ..strokeWidth = 0.9;
+    for (var y = box.top + (t * 5) % 2.8; y < box.bottom; y += 2.8) {
+      canvas.drawLine(Offset(box.left, y), Offset(box.right, y), cut);
+    }
+    canvas.restore();
+  }
+}
+
+/// A streak of rain, catching the neon.
+void _rain(Canvas canvas, double size, double seed) {
+  canvas.drawLine(
+    Offset(0, -size),
+    Offset(0, size),
+    Paint()
+      ..color = (seed < 0.3 ? _magenta : _cyan).withValues(alpha: 0.18 + 0.17 * seed)
+      ..strokeWidth = 1
+      ..strokeCap = StrokeCap.round,
+  );
+}
+
+/// A faint band of light sweeping down the screen, like a scan.
+class _ScanPainter extends CustomPainter {
+  _ScanPainter(this.time) : super(repaint: time);
+
+  final ValueListenable<double> time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const band = 90.0;
+    final y = (time.value * 45) % (size.height + 3 * band) - band;
+    final rect = Rect.fromLTWH(0, y - band / 2, size.width, band);
+    canvas
+      ..drawRect(
+        rect,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            rect.topCenter,
+            rect.bottomCenter,
+            [_cyan.withValues(alpha: 0), _cyan.withValues(alpha: 0.05), _cyan.withValues(alpha: 0)],
+            [0, 0.85, 1],
+          ),
+      )
+      ..drawRect(Rect.fromLTWH(0, y + band * 0.35, size.width, 1), Paint()..color = _cyan.withValues(alpha: 0.1));
+  }
+
+  @override
+  bool shouldRepaint(_ScanPainter old) => old.time != time;
 }
 
 // ---------------------------------------------------------------------------
@@ -325,19 +470,21 @@ class _ScanlinePainter extends CustomPainter {
           [0, 0.6, 1],
         ),
     );
-    final line = Paint()..color = const Color(0x1A000000);
+    // All the lines in one go.
+    final lines = Path();
     for (var y = 0.0; y < size.height; y += 3) {
-      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), line);
+      lines.addRect(Rect.fromLTWH(0, y, size.width, 1));
     }
+    canvas.drawPath(lines, Paint()..color = const Color(0x1A000000));
   }
 
   @override
   bool shouldRepaint(_ScanlinePainter old) => false;
 }
 
-/// A hover car seen from above, outlined in the line's neon, trailing
-/// light; nose along [heading] (radians clockwise from up) when known. The
-/// number stays upright.
+/// A hover car seen from above, outlined in the line's neon; nose along
+/// [heading] (radians clockwise from up) when known. The number stays
+/// upright.
 class _HoverCarPainter extends CustomPainter {
   _HoverCarPainter(this.lineRef, {required this.heading});
 
@@ -362,19 +509,11 @@ class _HoverCarPainter extends CustomPainter {
       bottomLeft: const Radius.circular(4),
       bottomRight: const Radius.circular(4),
     );
-    // Light trails behind.
-    for (final x in [-6.0, 6.0]) {
-      canvas.drawLine(
-        Offset(x, 16),
-        Offset(x, 26),
-        Paint()
-          ..strokeWidth = 2.6
-          ..strokeCap = StrokeCap.round
-          ..shader = ui.Gradient.linear(Offset(x, 16), Offset(x, 26), [color, color.withValues(alpha: 0)]),
-      );
-    }
+    // The light trails behind are [_ThrusterPainter]'s, under it.
+    // Glows drawn as strokes and gradients, not blurs: there may be fifty
+    // cars on the map, redrawn whenever anything moves.
+    paintHalo(canvas, Path()..addRRect(body.inflate(0.5)), color.withValues(alpha: 0.8), spread: 4.5);
     canvas
-      ..drawRRect(body.inflate(1.5), glow(color.withValues(alpha: 0.8), 4))
       ..drawRRect(body, Paint()..color = const Color(0xFF0E0B18))
       ..drawRRect(
         body,
@@ -395,9 +534,8 @@ class _HoverCarPainter extends CustomPainter {
       );
     // Headlights.
     for (final x in [-5.0, 5.0]) {
-      canvas
-        ..drawCircle(Offset(x, -17), 2.6, glow(Colors.white.withValues(alpha: 0.8), 2.5))
-        ..drawCircle(Offset(x, -17), 1.2, Paint()..color = Colors.white);
+      paintGlow(canvas, Offset(x, -17), 5.5, Colors.white.withValues(alpha: 0.8));
+      canvas.drawCircle(Offset(x, -17), 1.2, Paint()..color = Colors.white);
     }
     canvas.restore();
     paintCentredText(
@@ -406,14 +544,63 @@ class _HoverCarPainter extends CustomPainter {
       c,
       TextStyle(fontFamily: 'ShareTechMono', fontSize: 13 * k, color: Colors.white),
       maxWidth: 17 * k,
-      outline: color.withValues(alpha: 0.85),
-      outlineWidth: 1.5,
-      outlineBlur: 2,
+      outline: color.withValues(alpha: 0.6),
+      outlineWidth: 1.4,
     );
   }
 
   @override
   bool shouldRepaint(_HoverCarPainter old) => old.lineRef != lineRef || old.heading != heading;
+}
+
+/// Under a hover car, in its frame: a glow breathing as it hovers, and the
+/// light trailing from its thrusters, flickering. Gradients, not blurs, as
+/// it's drawn every frame for every car.
+class _ThrusterPainter extends CustomPainter {
+  _ThrusterPainter(this.time, this.lineRef, {required this.heading, required this.phase}) : super(repaint: time);
+
+  final ValueListenable<double> time;
+  final String lineRef;
+  final double? heading;
+  final double phase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = time.value + phase;
+    final color = LineColors.of(lineRef);
+    final c = size.center(Offset.zero);
+    canvas
+      ..translate(c.dx, c.dy)
+      ..scale(size.shortestSide / 52)
+      // East when the heading isn't known.
+      ..rotate(heading ?? math.pi / 2);
+    final hover = 0.5 + 0.5 * math.sin(t * 2.2);
+    canvas
+      ..save()
+      ..scale(1, 1.55)
+      ..drawCircle(
+        Offset.zero,
+        14 + 2 * hover,
+        Paint()..shader = ui.Gradient.radial(Offset.zero, 14 + 2 * hover, [color.withValues(alpha: 0.2 + 0.2 * hover), color.withValues(alpha: 0)]),
+      )
+      ..restore();
+    final flicker = 0.5 + 0.3 * math.sin(t * 15) + 0.2 * math.sin(t * 23 + 1);
+    final end = 23 + 6 * flicker;
+    for (final x in [-6.0, 6.0]) {
+      canvas.drawLine(
+        Offset(x, 16),
+        Offset(x, end),
+        Paint()
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round
+          ..shader = ui.Gradient.linear(Offset(x, 16), Offset(x, end), [color, color.withValues(alpha: 0)]),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ThrusterPainter old) =>
+      old.time != time || old.lineRef != lineRef || old.heading != heading || old.phase != phase;
 }
 
 /// A neon hexagon, filled when selected.
@@ -432,8 +619,8 @@ class _HexPainter extends CustomPainter {
       ..addPolygon([
         for (var i = 0; i < 6; i++) c + Offset(math.cos(i * math.pi / 3 - math.pi / 2), math.sin(i * math.pi / 3 - math.pi / 2)) * r,
       ], true);
+    paintHalo(canvas, hex, neon.withValues(alpha: 0.7), spread: 3.5);
     canvas
-      ..drawPath(hex, glow(neon.withValues(alpha: 0.7), 3))
       ..drawPath(hex, Paint()..color = selected ? neon : _night)
       ..drawPath(
         hex,
@@ -466,7 +653,11 @@ class _TargetPainter extends CustomPainter {
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.square;
     final rect = Rect.fromCircle(center: c, radius: r);
-    canvas.drawCircle(c, r, glow(color.withValues(alpha: 0.35), 4));
+    canvas.drawCircle(
+      c,
+      r + 6,
+      Paint()..shader = ui.Gradient.radial(c, r + 6, [color.withValues(alpha: 0.35), color.withValues(alpha: 0.35), color.withValues(alpha: 0)], [0, 0.6, 1]),
+    );
     // The ring in four arcs, with ticks across the gaps.
     for (var i = 0; i < 4; i++) {
       canvas.drawArc(rect, i * math.pi / 2 + 0.35, math.pi / 2 - 0.7, false, stroke);
@@ -474,9 +665,8 @@ class _TargetPainter extends CustomPainter {
       final d = Offset(math.cos(a), math.sin(a));
       canvas.drawLine(c + d * (r - 4), c + d * (r + 3), stroke);
     }
-    canvas
-      ..drawCircle(c, 3.2, glow(color, 2))
-      ..drawCircle(c, 2.2, Paint()..color = Colors.white);
+    paintGlow(canvas, c, 5.5, color);
+    canvas.drawCircle(c, 2.2, Paint()..color = Colors.white);
   }
 
   @override

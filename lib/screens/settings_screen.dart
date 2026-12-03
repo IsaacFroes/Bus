@@ -62,6 +62,13 @@ class SettingsScreen extends StatelessWidget {
                   ),
               ]),
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.animation),
+              title: Text(t.animationsTitle),
+              subtitle: Text(t.animationsSub),
+              value: app.animations,
+              onChanged: app.setAnimations,
+            ),
             const Divider(),
             SwitchListTile(
               secondary: const Icon(Icons.schedule),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -8,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../map/city_map.dart';
 import '../map/map_style.dart';
 import '../widgets/line_badge.dart';
+import 'ambient.dart';
 import 'app_look.dart';
 import 'drift.dart';
 import 'glyph.dart';
@@ -76,9 +78,17 @@ class SeasonsLook extends AppLook {
   Size busSize({required bool heading}) => _BusPainter.design * 0.82;
 
   @override
-  Widget bus(BuildContext context, String lineRef, double? bearing) => CustomPaint(
-        painter: _BusPainter(lineRef, season, facingRight: facesRight(bearing, MapCamera.of(context).rotationRad)),
-      );
+  bool get animated => true;
+
+  /// The wheels turn.
+  @override
+  Widget bus(BuildContext context, String lineRef, double? bearing) {
+    final right = facesRight(bearing, MapCamera.of(context).rotationRad);
+    return MovingParts(
+      still: _BusPainter(lineRef, season, facingRight: right),
+      over: (time) => _WheelsPainter(time, facingRight: right, phase: Ambient.phase(lineRef)),
+    );
+  }
 
   @override
   Widget stop(BuildContext context, {Color? color, required bool selected, required double size}) => CustomPaint(
@@ -86,13 +96,24 @@ class SeasonsLook extends AppLook {
         painter: _StopPainter(season, color: color ?? _art.stop, selected: selected),
       );
 
+  /// The season's sign, moving its own way: the blossom and the sun turning
+  /// slowly, the leaf swaying, the snowman rocking.
   @override
   Widget user(BuildContext context, {required bool manual}) {
     final art = _art;
     final fill = manual ? art.manualFill : art.userFill;
-    return CustomPaint(
-      size: const Size.square(34),
-      painter: GlyphPainter(art.userGlyph, fill: fill, ink: art.ink, halo: shade(fill, -0.05).withValues(alpha: 0.55)),
+    final season = this.season;
+    return AmbientMotion(
+      transform: (t) => switch (season) {
+        Season.spring => Matrix4.rotationZ(t * 0.35),
+        Season.summer => Matrix4.rotationZ(t * 0.25)..scaleByDouble(1 + 0.04 * math.sin(t * 1.5), 1 + 0.04 * math.sin(t * 1.5), 1, 1),
+        Season.autumn => Matrix4.rotationZ(0.16 * math.sin(t * 1.2)),
+        Season.winter => Matrix4.rotationZ(0.06 * math.sin(t * 1.8)),
+      },
+      child: CustomPaint(
+        size: const Size.square(34),
+        painter: GlyphPainter(art.userGlyph, fill: fill, ink: art.ink, halo: shade(fill, -0.05).withValues(alpha: 0.55)),
+      ),
     );
   }
 
@@ -107,6 +128,15 @@ class SeasonsLook extends AppLook {
 
   @override
   Widget? mapOverlay(BuildContext context) => _art.overlay;
+
+  /// Something for the season: tulips swaying with a bee about them, a
+  /// beach umbrella with a ball bouncing, a hedgehog pottering by a pile
+  /// of leaves, a penguin skating round a rink.
+  @override
+  Widget? plazaMayor(BuildContext context) {
+    final season = this.season;
+    return AmbientPaint((time) => _PlazaPainter(time, season));
+  }
 }
 
 /// What a season looks like.
@@ -159,7 +189,13 @@ final _arts = <Season, _Art>{
     userFill: const Color(0xFFF8A5C2),
     manualFill: const Color(0xFFB39DDB),
     map: _seasonMap('seasons-spring', _spring, _springArt),
-    overlay: const Drift(bit: _petal, density: 0.3, minSize: 5, maxSize: 9, speed: 16, sway: 16, spin: 1.2),
+    overlay: const Stack(
+      fit: StackFit.expand,
+      children: [
+        Drift(bit: _petal, density: 0.3, minSize: 5, maxSize: 9, speed: 16, sway: 16, spin: 1.2, wind: 6, gusts: 22),
+        AmbientPaint(_ButterflyPainter.new),
+      ],
+    ),
   ),
   Season.summer: _Art(
     accent: const Color(0xFFEF7D00),
@@ -170,7 +206,7 @@ final _arts = <Season, _Art>{
     userFill: const Color(0xFFFFD54F),
     manualFill: const Color(0xFFFF8A65),
     map: _seasonMap('seasons-summer', _summer, _summerArt),
-    overlay: const IgnorePointer(child: CustomPaint(painter: _GlarePainter(), child: SizedBox.expand())),
+    overlay: const AmbientPaint(_GlarePainter.new),
   ),
   Season.autumn: _Art(
     accent: const Color(0xFFB5501C),
@@ -181,7 +217,7 @@ final _arts = <Season, _Art>{
     userFill: const Color(0xFFF57C00),
     manualFill: const Color(0xFFC62828),
     map: _seasonMap('seasons-autumn', _autumn, _autumnArt),
-    overlay: const Drift(bit: _leaf, density: 0.2, minSize: 7, maxSize: 11, speed: 22, sway: 20, spin: 1.4),
+    overlay: const Drift(bit: _leaf, density: 0.2, minSize: 7, maxSize: 11, speed: 22, sway: 20, spin: 1.4, wind: 8, gusts: 34),
   ),
   Season.winter: _Art(
     accent: const Color(0xFF2F6FA8),
@@ -196,7 +232,7 @@ final _arts = <Season, _Art>{
       fit: StackFit.expand,
       children: [
         vignette(const Color(0x80FFFFFF), from: 0.6),
-        const Drift(bit: _snowflake, density: 0.8, minSize: 2, maxSize: 4.5, speed: 20, sway: 10),
+        const Drift(bit: _snowflake, density: 0.8, minSize: 2, maxSize: 4.5, speed: 20, sway: 10, wind: 3, gusts: 16),
       ],
     ),
   ),
@@ -243,22 +279,99 @@ void _snowflake(Canvas canvas, double size, double seed) {
     ..drawCircle(Offset.zero, size / 2, Paint()..color = Colors.white);
 }
 
-/// Summer sun glaring from a corner.
+/// Summer sun glaring from a corner, shimmering, and the shadows of a few
+/// clouds drifting over the town.
 class _GlarePainter extends CustomPainter {
-  const _GlarePainter();
+  _GlarePainter(this.time) : super(repaint: time);
+
+  final ValueListenable<double> time;
+
+  // Each cloud's shadow: where it starts across and down (fractions of the
+  // screen), its size, and its speed in pixels a second.
+  static const _clouds = [(0.1, 0.25, 260.0, 7.0), (0.65, 0.7, 200.0, 9.0)];
 
   @override
   void paint(Canvas canvas, Size size) {
+    final t = time.value;
+    for (final (x0, y0, r, speed) in _clouds) {
+      // Drifting right and a little down, round and round.
+      final span = size.width + 2 * r;
+      final x = (x0 * span + t * speed) % span - r;
+      final c = Offset(x, size.height * y0 + 0.25 * (x - x0 * span));
+      canvas
+        ..save()
+        ..translate(c.dx, c.dy)
+        ..scale(1, 0.55)
+        ..drawCircle(
+          Offset.zero,
+          r / 2,
+          Paint()..shader = ui.Gradient.radial(Offset.zero, r / 2, [const Color(0x223A4A5A), const Color(0x183A4A5A), const Color(0x003A4A5A)], [0, 0.55, 1]),
+        )
+        ..restore();
+    }
+
     final c = Offset(size.width, 0);
-    final r = size.shortestSide * 0.9;
+    final r = size.shortestSide * (0.9 + 0.03 * math.sin(t * 0.8));
+    final shimmer = 0.85 + 0.15 * math.sin(t * 1.3);
     canvas
-      ..drawCircle(c, r, Paint()..shader = ui.Gradient.radial(c, r, [const Color(0x55FFE9A8), const Color(0x00FFE9A8)]))
-      ..drawCircle(c + Offset(-r * 0.55, r * 0.5), 10, Paint()..color = const Color(0x18FFFFFF))
-      ..drawCircle(c + Offset(-r * 0.75, r * 0.68), 5, Paint()..color = const Color(0x14FFFFFF));
+      ..drawCircle(c, r, Paint()..shader = ui.Gradient.radial(c, r, [const Color(0xFFFFE9A8).withValues(alpha: 0.33 * shimmer), const Color(0x00FFE9A8)]))
+      ..drawCircle(c + Offset(-r * 0.55, r * 0.5), 10, Paint()..color = Colors.white.withValues(alpha: 0.09 * shimmer))
+      ..drawCircle(c + Offset(-r * 0.75, r * 0.68), 5, Paint()..color = Colors.white.withValues(alpha: 0.08 * shimmer));
   }
 
   @override
-  bool shouldRepaint(_GlarePainter old) => false;
+  bool shouldRepaint(_GlarePainter old) => old.time != time;
+}
+
+/// Now and then a butterfly fluttering across the screen in spring.
+class _ButterflyPainter extends CustomPainter {
+  _ButterflyPainter(this.time) : super(repaint: time);
+
+  final ValueListenable<double> time;
+
+  static const _wings = [Color(0xFFFFD54F), Color(0xFFB39DDB), Color(0xFFFFFFFF)];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Twelve seconds across, of every forty; the first six seconds in.
+    const every = 40.0, crossing = 12.0;
+    final t = time.value;
+    final n = ((t + every - 6) / every).floor();
+    final into = (t + every - 6) % every;
+    if (into > crossing) return;
+    final rightward = n.isEven;
+    final f = into / crossing;
+    final x = rightward ? -20 + (size.width + 40) * f : size.width + 20 - (size.width + 40) * f;
+    final y = size.height * (0.3 + 0.35 * ((n * 0.618) % 1)) + 30 * math.sin(f * 7) + 8 * math.sin(t * 5);
+    final wing = _wings[n % _wings.length];
+    final open = 0.25 + 0.75 * math.cos(t * 14).abs();
+    final ink = Paint()..color = const Color(0xFF3A2E36);
+    canvas
+      ..save()
+      ..translate(x, y)
+      ..rotate(rightward ? 0.3 : -0.3);
+    for (final side in const [-1.0, 1.0]) {
+      canvas
+        ..save()
+        ..scale(side * open, 1)
+        ..drawOval(const Rect.fromLTRB(0, -6, 6.5, 0.5), Paint()..color = wing)
+        ..drawOval(const Rect.fromLTRB(0, -0.5, 4.5, 4.5), Paint()..color = shade(wing, -0.1))
+        ..drawOval(
+          const Rect.fromLTRB(0, -6, 6.5, 0.5),
+          Paint()
+            ..color = ink.color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.6,
+        )
+        ..restore();
+    }
+    canvas
+      ..drawRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(-0.8, -5, 0.8, 4), const Radius.circular(0.8)), ink)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_ButterflyPainter old) => old.time != time;
 }
 
 // ---------------------------------------------------------------------------
@@ -682,6 +795,9 @@ class _BusPainter extends CustomPainter {
 
   static const design = Size(72, 40);
 
+  /// Where the wheels are across; they turn round a point 34 down.
+  static const _wheels = [17.0, 56.0];
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = design.width;
@@ -734,10 +850,9 @@ class _BusPainter extends CustomPainter {
         ..drawRRect(r, frame);
     }
     canvas.drawOval(const Rect.fromLTRB(3.5, 27, 7, 30), Paint()..color = const Color(0xFFFFE082));
-    for (final cx in [17.0, 56.0]) {
-      canvas
-        ..drawCircle(Offset(cx, 34), 5.2, Paint()..color = const Color(0xFF2B2B2B))
-        ..drawCircle(Offset(cx, 34), 2, Paint()..color = const Color(0xFFBDBDBD));
+    // The tyres; their hubs are [_WheelsPainter]'s.
+    for (final cx in _wheels) {
+      canvas.drawCircle(Offset(cx, 34), 5.2, Paint()..color = const Color(0xFF2B2B2B));
     }
     _roof(canvas, art);
     canvas.restore();
@@ -840,6 +955,30 @@ class _BusPainter extends CustomPainter {
   bool shouldRepaint(_BusPainter old) => old.lineRef != lineRef || old.season != season || old.facingRight != facingRight;
 }
 
+/// A bus's hubs turning.
+class _WheelsPainter extends PartsPainter {
+  _WheelsPainter(super.time, {required super.facingRight, required super.phase}) : super(design: _BusPainter.design);
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    final hub = Paint()..color = const Color(0xFFBDBDBD);
+    final spoke = Paint()
+      ..color = const Color(0xFF5A5A5A)
+      ..strokeWidth = 0.8
+      ..strokeCap = StrokeCap.round;
+    // Rolling forwards: anticlockwise, facing left.
+    final a = -t * 3;
+    for (final cx in _BusPainter._wheels) {
+      final c = Offset(cx, 34);
+      canvas.drawCircle(c, 2.6, hub);
+      for (var k = 0; k < 3; k++) {
+        final d = Offset(math.cos(a + k * 2 * math.pi / 3), math.sin(a + k * 2 * math.pi / 3));
+        canvas.drawLine(c + d * 0.6, c + d * 2.4, spoke);
+      }
+    }
+  }
+}
+
 /// A stop shaped for the season: a flower, a sun, a leaf or a snowflake;
 /// white edged in [color], or in that colour when selected.
 class _StopPainter extends CustomPainter {
@@ -926,4 +1065,216 @@ class _StopPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_StopPainter old) => old.season != season || old.color != color || old.selected != selected;
+}
+
+/// The season's surprise in Plaza Mayor ([SeasonsLook.plazaMayor]), 100
+/// units square.
+class _PlazaPainter extends PartsPainter {
+  _PlazaPainter(super.time, this.season) : super(design: const Size.square(100), tag: season);
+
+  final Season season;
+
+  Color get _ink => _arts[season]!.ink;
+
+  /// [glyph] [height] high, standing on [foot] (its bottom middle), filled
+  /// with [top] above [split] (a fraction of its height) and [bottom]
+  /// below; mirrored when [mirror].
+  void _twoTone(Canvas canvas, Glyph glyph, Offset foot, double height, Color top, Color bottom, double split, {bool mirror = false}) {
+    final width = glyph.width * height / glyph.height;
+    final at = foot - Offset(width / 2, height);
+    final cut = at.dy + height * split;
+    for (final (rect, fill) in [(Rect.fromLTRB(-50, -50, 150, cut), top), (Rect.fromLTRB(-50, cut, 150, 150), bottom)]) {
+      canvas
+        ..save()
+        ..clipRect(rect);
+      glyph.paint(canvas, at, height, fill: fill, line: _ink, mirror: mirror);
+      canvas.restore();
+    }
+  }
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    switch (season) {
+      case Season.spring:
+        _spring(canvas, t);
+      case Season.summer:
+        _summer(canvas, t);
+      case Season.autumn:
+        _autumn(canvas, t);
+      case Season.winter:
+        _winter(canvas, t);
+    }
+  }
+
+  static const _tulips = [
+    (40.0, 84.0, 40.0, Color(0xFFF48FB1)),
+    (64.0, 84.0, 38.0, Color(0xFFB39DDB)),
+    (27.0, 88.0, 34.0, Color(0xFFE53950)),
+    (52.0, 89.0, 44.0, Color(0xFFFFD54F)),
+    (75.0, 89.0, 33.0, Color(0xFFFF8A50)),
+  ];
+
+  /// A flowerbed of tulips swaying, a bee looping over them.
+  void _spring(Canvas canvas, double t) {
+    canvas
+      ..drawOval(Rect.fromCenter(center: const Offset(50, 86), width: 84, height: 20), Paint()..color = const Color(0xFF7CB342))
+      ..drawOval(Rect.fromCenter(center: const Offset(50, 87), width: 72, height: 13), Paint()..color = const Color(0xFF7A5A3C));
+    for (final (i, (x, y, height, color)) in _tulips.indexed) {
+      canvas
+        ..save()
+        ..translate(x, y)
+        ..rotate(0.09 * math.sin(t * 1.3 + i * 1.1))
+        ..translate(-x, -y);
+      _twoTone(canvas, glyphs.tulip, Offset(x, y), height, color, const Color(0xFF66BB6A), 0.56);
+      canvas.restore();
+    }
+    // The bee, in a figure of eight, wings a blur.
+    final bee = Offset(50 + 30 * math.sin(t * 0.7), 30 + 9 * math.sin(t * 1.4));
+    final right = math.cos(t * 0.7) > 0;
+    canvas
+      ..save()
+      ..translate(bee.dx, bee.dy)
+      ..scale(right ? 1.5 : -1.5, 1.5)
+      ..drawOval(Rect.fromCenter(center: Offset(-0.5, -2.6 + 0.6 * math.sin(t * 40)), width: 3.6, height: 4.4), Paint()..color = Colors.white.withValues(alpha: 0.75))
+      ..drawOval(Rect.fromCenter(center: Offset.zero, width: 7, height: 4.6), Paint()..color = const Color(0xFFFFC928));
+    final stripe = Paint()
+      ..color = _ink
+      ..strokeWidth = 1;
+    canvas
+      ..drawLine(const Offset(-1.2, -2), const Offset(-1.2, 2), stripe)
+      ..drawLine(const Offset(1, -2.1), const Offset(1, 2.1), stripe)
+      ..restore();
+  }
+
+  /// A beach umbrella in the sand, a ball bouncing beside it.
+  void _summer(Canvas canvas, double t) {
+    canvas
+      ..save()
+      ..translate(42, 90)
+      ..rotate(0.03 * math.sin(t * 0.9))
+      ..translate(-42, -90);
+    _twoTone(canvas, glyphs.parasol, const Offset(42, 92), 70, const Color(0xFFFF7043), const Color(0xFFF4D58D), 0.58);
+    canvas.restore();
+    // The ball, bouncing: high, slow at the top; its shadow shrinking.
+    final h = 18 * math.sin(t * 2.4).abs();
+    const r = 8.5;
+    canvas.drawOval(Rect.fromCenter(center: const Offset(81, 92), width: 18 - h * 0.3, height: 3.5 - h * 0.08), Paint()..color = _ink.withValues(alpha: 0.25));
+    final c = Offset(81, 92 - r - h);
+    const colours = [Color(0xFFE53935), Colors.white, Color(0xFF1E88E5), Colors.white, Color(0xFFFDD835), Colors.white];
+    final rect = Rect.fromCircle(center: c, radius: r);
+    for (final (i, colour) in colours.indexed) {
+      canvas.drawArc(rect, t * 2 + i * math.pi / 3, math.pi / 3, true, Paint()..color = colour);
+    }
+    canvas
+      ..drawCircle(c, r, Paint()
+        ..color = _ink
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9)
+      ..drawCircle(c + const Offset(-2.4, -2.4), 1.6, Paint()..color = Colors.white.withValues(alpha: 0.7));
+  }
+
+  static const _pile = [
+    (64.0, 90.0, 1.2, 0),
+    (73.0, 88.0, -0.6, 1),
+    (83.0, 90.0, 0.4, 2),
+    (91.0, 88.0, 1.9, 2),
+    (68.0, 83.0, 2.2, 3),
+    (78.0, 82.0, -1.6, 0),
+    (87.0, 83.0, 2.6, 1),
+    (73.0, 76.0, 0.9, 1),
+    (82.0, 75.0, -2.4, 0),
+    (78.0, 70.0, 0.2, 2),
+  ];
+
+  /// A hedgehog pottering to and fro by a pile of leaves, one leaf stuck
+  /// on its spines.
+  void _autumn(Canvas canvas, double t) {
+    canvas.drawOval(Rect.fromCenter(center: const Offset(52, 92), width: 90, height: 9), Paint()..color = _ink.withValues(alpha: 0.15));
+    for (final (x, y, turn, colour) in _pile) {
+      canvas
+        ..save()
+        ..translate(x, y)
+        ..rotate(turn)
+        ..drawPath(_leafPath(17), Paint()..color = _leafColours[colour])
+        ..drawLine(const Offset(0, -6), const Offset(0, 8.5), Paint()
+          ..color = shade(_leafColours[colour], -0.2)
+          ..strokeWidth = 0.7)
+        ..restore();
+    }
+    // Ambling over and back, stopping to sniff at each end.
+    final walk = math.sin(t * 0.45);
+    final x = 32 + 12 * (walk.clamp(-0.8, 0.8) / 0.8);
+    final moving = walk.abs() < 0.8;
+    final right = math.cos(t * 0.45) > 0;
+    final bob = moving ? 0.8 * math.sin(t * 9).abs() : 0.0;
+    final glyph = glyphs.hedgehog;
+    const height = 38.0;
+    final width = glyph.width * height / glyph.height;
+    final at = Offset(x - width / 2, 92 - height - bob);
+    glyph.paint(canvas, at, height, fill: const Color(0xFFD9B88A), line: _ink, mirror: right);
+    // The leaf on its back.
+    final back = at + Offset(width * (right ? 0.38 : 0.62), height * 0.18);
+    canvas
+      ..save()
+      ..translate(back.dx, back.dy)
+      ..rotate(right ? -0.7 : 0.7)
+      ..drawPath(_leafPath(11), Paint()..color = _leafColours[0])
+      ..restore();
+  }
+
+  /// A penguin skating round an ice rink, leaving a trail.
+  void _winter(Canvas canvas, double t) {
+    const centre = Offset(50, 78);
+    final rink = Rect.fromCenter(center: centre, width: 88, height: 30);
+    canvas
+      ..drawOval(rink.inflate(2).shift(const Offset(0, 1.5)), Paint()..color = const Color(0xFF6F93AD))
+      ..drawOval(rink, Paint()..color = Colors.white)
+      ..drawOval(
+        rink.deflate(3.5),
+        Paint()..shader = ui.Gradient.linear(rink.topCenter, rink.bottomCenter, [const Color(0xFFB4DAF2), const Color(0xFFE3F3FC)]),
+      );
+    final scratch = Paint()
+      ..color = const Color(0xFFB8D8EC)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.6;
+    for (final (dx, dy, w) in const [(-14.0, 4.0, 30.0), (12.0, -3.0, 26.0), (2.0, 6.0, 38.0)]) {
+      canvas.drawArc(Rect.fromCenter(center: centre + Offset(dx, dy), width: w, height: w * 0.25), 3.6, 2.2, false, scratch);
+    }
+    // Round and round, anticlockwise on the screen.
+    const ax = 26.0, ay = 7.0;
+    final a = -t * 0.9;
+    Offset on(double angle) => centre + Offset(ax * math.cos(angle), ay * math.sin(angle));
+    // Its trail, fading behind it.
+    for (var k = 0; k < 8; k++) {
+      canvas.drawLine(on(a + k * 0.1), on(a + (k + 1) * 0.1), Paint()
+        ..color = Colors.white.withValues(alpha: 0.9 * (1 - k / 8))
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round);
+    }
+    final feet = on(a);
+    // Heading right along the front of the rink, left along the back,
+    // smaller there.
+    final right = math.sin(a) > 0;
+    final scale = 0.9 + 0.1 * math.sin(a);
+    final glyph = glyphs.penguin;
+    final height = 40 * scale;
+    final width = glyph.width * height / glyph.height;
+    canvas
+      ..save()
+      ..translate(feet.dx, feet.dy)
+      ..scale(right ? -1 : 1, 1)
+      ..rotate(-0.14);
+    glyph.paint(canvas, Offset(-width / 2, -height), height, fill: Colors.white, line: _ink);
+    canvas.restore();
+    // Glints on the ice.
+    for (final (i, spot) in const [Offset(24, 76), Offset(72, 85)].indexed) {
+      final on = math.max(0.0, math.sin(t * 1.7 + i * 2.5));
+      final ray = Paint()
+        ..color = Colors.white.withValues(alpha: on)
+        ..strokeWidth = 0.8;
+      canvas
+        ..drawLine(spot - Offset(3 * on, 0), spot + Offset(3 * on, 0), ray)
+        ..drawLine(spot - Offset(0, 3 * on), spot + Offset(0, 3 * on), ray);
+    }
+  }
 }

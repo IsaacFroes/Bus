@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -8,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../map/city_map.dart';
 import '../map/map_style.dart';
 import '../widgets/line_badge.dart';
+import 'ambient.dart';
 import 'app_look.dart';
 import 'drift.dart';
 import 'glyphs.dart' as glyphs;
@@ -50,8 +52,24 @@ class ChristmasLook extends AppLook {
   Size busSize({required bool heading}) => _SleighPainter.design * 0.8;
 
   @override
-  Widget bus(BuildContext context, String lineRef, double? bearing) =>
-      CustomPaint(painter: _SleighPainter(lineRef, facingRight: facesRight(bearing, MapCamera.of(context).rotationRad)));
+  bool get animated => true;
+
+  /// The reindeer trots.
+  @override
+  Widget bus(BuildContext context, String lineRef, double? bearing) {
+    final right = facesRight(bearing, MapCamera.of(context).rotationRad);
+    final phase = Ambient.phase(lineRef);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CustomPaint(painter: _SleighPainter(lineRef, facingRight: right)),
+        AmbientMotion(
+          transform: (t) => Matrix4.translationValues(0, -1.4 * math.sin(t * 5 + phase).abs(), 0),
+          child: CustomPaint(painter: _DeerPainter(facingRight: right)),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget stop(BuildContext context, {Color? color, required bool selected, required double size}) => CustomPaint(
@@ -59,14 +77,18 @@ class ChristmasLook extends AppLook {
         painter: _BaublePainter(color: color, selected: selected),
       );
 
-  /// A Christmas tree; a present for a picked spot.
+  /// A Christmas tree, its lights twinkling; a present for a picked spot.
   @override
-  Widget user(BuildContext context, {required bool manual}) => CustomPaint(
-        size: const Size.square(34),
-        painter: manual
-            ? GlyphPainter(glyphs.gift, fill: _red, ink: _dark, halo: _red.withValues(alpha: 0.6))
-            : GlyphPainter(glyphs.tree, fill: const Color(0xFF3FA35B), ink: _dark, halo: _gold.withValues(alpha: 0.7)),
-      );
+  Widget user(BuildContext context, {required bool manual}) => manual
+      ? CustomPaint(
+          size: const Size.square(34),
+          painter: GlyphPainter(glyphs.gift, fill: _red, ink: _dark, halo: _red.withValues(alpha: 0.6)),
+        )
+      : MovingParts(
+          size: const Size.square(34),
+          still: GlyphPainter(glyphs.tree, fill: const Color(0xFF3FA35B), ink: _dark, halo: _gold.withValues(alpha: 0.7)),
+          over: _TwinklePainter.new,
+        );
 
   @override
   Widget compass(BuildContext context, {required double rotation, required bool locked}) => Transform.rotate(
@@ -77,12 +99,18 @@ class ChristmasLook extends AppLook {
         ),
       );
 
+  /// The town's big Christmas tree, lights twinkling and star shining,
+  /// presents under it.
+  @override
+  Widget? plazaMayor(BuildContext context) =>
+      const MovingParts(still: _PlazaTreePainter(), over: _PlazaLightsPainter.new);
+
   @override
   Widget? mapOverlay(BuildContext context) => Stack(
         fit: StackFit.expand,
         children: [
           vignette(const Color(0x99050B16), from: 0.55),
-          const Drift(bit: _flake, density: 1.1, minSize: 1.6, maxSize: 4.4, speed: 26, sway: 12, spin: 0.6),
+          const Drift(bit: _flake, density: 1.1, minSize: 1.6, maxSize: 4.4, speed: 26, sway: 12, spin: 0.6, wind: 4, gusts: 18),
         ],
       );
 }
@@ -343,8 +371,8 @@ void _glitter(Canvas canvas, math.Random rnd) {
 // ---------------------------------------------------------------------------
 // Markers.
 
-/// A sleigh in the line's colour, its number on the side, pulled by a
-/// reindeer; facing the way it goes.
+/// A sleigh in the line's colour, its number on the side, harnessed to a
+/// reindeer ([_DeerPainter]); facing the way it goes.
 class _SleighPainter extends CustomPainter {
   _SleighPainter(this.lineRef, {required this.facingRight});
 
@@ -430,9 +458,6 @@ class _SleighPainter extends CustomPainter {
       // The curl at the front.
       ..drawArc(Rect.fromCircle(center: const Offset(41, 20.5), radius: 2.6), -math.pi / 2, 1.6 * math.pi, false, goldLine..strokeWidth = 1.4);
 
-    // The reindeer, hooves on the snow.
-    const deerHeight = 31.0;
-    glyphs.deer.paint(canvas, Offset(1, h - deerHeight - 3), deerHeight, fill: const Color(0xFFB07A45), line: _dark);
     canvas.restore();
 
     // The number, never mirrored.
@@ -451,6 +476,264 @@ class _SleighPainter extends CustomPainter {
   bool shouldRepaint(_SleighPainter old) => old.lineRef != lineRef || old.facingRight != facingRight;
 }
 
+/// The reindeer pulling a sleigh, hooves on the snow, in the sleigh's
+/// frame.
+class _DeerPainter extends CustomPainter {
+  const _DeerPainter({required this.facingRight});
+
+  final bool facingRight;
+
+  static const _height = 31.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final d = _SleighPainter.design;
+    canvas.scale(size.width / d.width, size.height / d.height);
+    glyphs.deer.paint(
+      canvas,
+      Offset(facingRight ? d.width - 1 - glyphs.deer.width * _height / 100 : 1, d.height - _height - 3),
+      _height,
+      fill: const Color(0xFFB07A45),
+      line: _dark,
+      mirror: facingRight,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DeerPainter old) => old.facingRight != facingRight;
+}
+
+/// The lights on the Christmas tree ([glyphs.tree], as [GlyphPainter] puts
+/// it) twinkling, and its star shining.
+class _TwinklePainter extends CustomPainter {
+  _TwinklePainter(this.time) : super(repaint: time);
+
+  final ValueListenable<double> time;
+
+  // Spots on the tree's branches, in the drawing's units, and their colours.
+  static const _lights = [
+    (35.0, 29.5, _gold),
+    (58.0, 29.0, Colors.white),
+    (18.0, 48.5, _red),
+    (35.5, 50.0, _gold),
+    (55.5, 51.0, Color(0xFF8FD3FF)),
+    (68.5, 48.0, _gold),
+    (22.5, 74.5, Color(0xFF8FD3FF)),
+    (41.5, 72.5, _red),
+    (67.5, 70.5, _gold),
+    (80.0, 75.5, Colors.white),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = time.value;
+    final (at, s) = GlyphPainter.frame(glyphs.tree, size);
+    for (final (i, (x, y, color)) in _lights.indexed) {
+      // Each light fades up and down at its own pace.
+      final on = math.max(0.0, math.sin(t * (1.3 + 0.37 * (i % 4)) + i * 2.1));
+      if (on == 0) continue;
+      final c = at + Offset(x, y) * s;
+      paintGlow(canvas, c, 4.5, color.withValues(alpha: 0.8 * on));
+      canvas.drawCircle(c, 0.75, Paint()..color = Colors.white.withValues(alpha: on));
+    }
+    final star = at + const Offset(44.5, 12.5) * s;
+    final shine = 0.5 + 0.5 * math.sin(t * 1.7);
+    paintGlow(canvas, star, 7.5 + 2 * shine, _gold.withValues(alpha: 0.35 + 0.45 * shine));
+  }
+
+  @override
+  bool shouldRepaint(_TwinklePainter old) => old.time != time;
+}
+
+/// The big tree in Plaza Mayor, 100 units square: tiers of snowy branches
+/// strung with gold and hung with baubles, presents in the snow under it.
+/// Its lights and star are [_PlazaLightsPainter]'s.
+class _PlazaTreePainter extends CustomPainter {
+  const _PlazaTreePainter();
+
+  /// Its tiers, bottom first: where each starts and ends (down) and how
+  /// wide it is each side at its foot.
+  static const _tiers = [(38.0, 80.0, 34.0), (25.0, 62.0, 27.0), (13.0, 45.0, 20.0), (5.0, 29.0, 13.0)];
+
+  static const _baubles = [
+    (31.0, 75.0, _red),
+    (62.0, 73.0, _gold),
+    (45.0, 66.0, Color(0xFF8FD3FF)),
+    (70.0, 59.0, _red),
+    (38.0, 52.0, _gold),
+    (58.0, 47.0, _red),
+    (47.0, 37.0, Color(0xFF8FD3FF)),
+    (55.0, 24.0, _gold),
+  ];
+
+  /// A tier's outline: curving out from its tip to a scalloped foot.
+  static Path _tier(double top, double bottom, double half) {
+    final mid = (top + bottom) / 2;
+    final path = Path()
+      ..moveTo(50, top)
+      ..quadraticBezierTo(50 + half * 0.35, mid, 50 + half, bottom);
+    return _foot(path, bottom, half)
+      ..quadraticBezierTo(50 - half * 0.35, mid, 50, top)
+      ..close();
+  }
+
+  /// [path] on along a tier's scalloped foot, right to left.
+  static Path _foot(Path path, double bottom, double half) {
+    const scallops = 4;
+    final w = 2 * half / scallops;
+    for (var i = 0; i < scallops; i++) {
+      final x = 50 + half - i * w;
+      path.quadraticBezierTo(x - w / 2, bottom + 4, x - w, bottom);
+    }
+    return path;
+  }
+
+  static void _present(Canvas canvas, Rect box, Color color, Color ribbon) {
+    final line = Paint()
+      ..color = _dark
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+    final band = Paint()..color = ribbon;
+    canvas
+      ..drawRect(box, Paint()..color = color)
+      ..drawRect(Rect.fromLTWH(box.right - box.width * 0.3, box.top, box.width * 0.3, box.height), Paint()..color = const Color(0x22000000))
+      ..drawRect(Rect.fromCenter(center: box.center, width: box.width * 0.18, height: box.height), band)
+      ..drawRect(Rect.fromCenter(center: box.center, width: box.width, height: box.height * 0.2), band)
+      ..drawRect(box, line);
+    // A bow on top.
+    final bow = box.topCenter;
+    for (final dir in [-1.0, 1.0]) {
+      canvas
+        ..drawOval(Rect.fromCenter(center: bow + Offset(dir * 2.2, -1.6), width: 4.4, height: 3), band)
+        ..drawOval(Rect.fromCenter(center: bow + Offset(dir * 2.2, -1.6), width: 4.4, height: 3), line);
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..scale(size.width / 100, size.height / 100)
+      // Its shadow, and the snow it stands in.
+      ..drawOval(Rect.fromCenter(center: const Offset(50, 92), width: 86, height: 12), Paint()..color = const Color(0x66000000))
+      ..drawOval(Rect.fromCenter(center: const Offset(50, 89), width: 78, height: 9), Paint()..color = _snow)
+      ..drawRect(const Rect.fromLTWH(45, 76, 10, 12), Paint()..color = const Color(0xFF5B3A24));
+    final snow = Paint()
+      ..color = _snow.withValues(alpha: 0.9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+    final garland = Paint()
+      ..color = _gold
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3;
+    for (final (i, (top, bottom, half)) in _tiers.indexed) {
+      final tier = _tier(top, bottom, half);
+      canvas
+        ..drawPath(
+          tier,
+          Paint()..shader = ui.Gradient.linear(Offset(50, top), Offset(50, bottom), [const Color(0xFF2F8A55), const Color(0xFF1B5A39)]),
+        )
+        // The right side in shade.
+        ..save()
+        ..clipRect(Rect.fromLTRB(50, top, 100, bottom + 5))
+        ..drawPath(tier, Paint()..color = const Color(0x2E000000))
+        ..restore();
+      // Snow along the branches' tips.
+      canvas.drawPath(_foot(Path()..moveTo(50 + half, bottom), bottom, half), snow);
+      // A garland swinging across, on all but the top.
+      if (i < _tiers.length - 1) {
+        final h = bottom - top;
+        final from = Offset(50 - half * 0.55, top + h * 0.55), to = Offset(50 + half * 0.75, top + h * 0.78);
+        canvas.drawPath(
+          Path()
+            ..moveTo(from.dx, from.dy)
+            ..quadraticBezierTo((from.dx + to.dx) / 2, (from.dy + to.dy) / 2 + 6, to.dx, to.dy),
+          garland,
+        );
+      }
+    }
+    for (final (x, y, color) in _baubles) {
+      canvas
+        ..drawCircle(Offset(x, y), 2.4, Paint()..color = color)
+        ..drawCircle(Offset(x - 0.8, y - 0.8), 0.7, Paint()..color = Colors.white.withValues(alpha: 0.8));
+    }
+    _present(canvas, const Rect.fromLTWH(20, 78, 15, 12), _red, _gold);
+    _present(canvas, const Rect.fromLTWH(64, 80, 14, 10), const Color(0xFF3B6FD8), _snow);
+    _present(canvas, const Rect.fromLTWH(41, 83, 11, 8), _gold, _red);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PlazaTreePainter old) => false;
+}
+
+/// The plaza tree's lights ([_PlazaTreePainter]) twinkling, and its star
+/// shining on top.
+class _PlazaLightsPainter extends PartsPainter {
+  _PlazaLightsPainter(super.time) : super(design: const Size.square(100));
+
+  static const _lights = [
+    (50.0, 15.0, _gold),
+    (44.0, 24.0, Colors.white),
+    (57.0, 32.0, _red),
+    (41.0, 41.0, Color(0xFF8FD3FF)),
+    (52.0, 43.0, _gold),
+    (63.0, 38.0, Colors.white),
+    (35.0, 58.0, _red),
+    (50.0, 56.0, Colors.white),
+    (66.0, 54.0, _gold),
+    (28.0, 70.0, _gold),
+    (40.0, 72.0, Colors.white),
+    (55.0, 69.0, Color(0xFF8FD3FF)),
+    (75.0, 74.0, _red),
+    (22.0, 79.0, Colors.white),
+    (47.0, 79.0, _gold),
+    (66.0, 80.0, Colors.white),
+  ];
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    for (final (i, (x, y, color)) in _lights.indexed) {
+      // Each light fades up and down at its own pace.
+      final on = math.max(0.0, math.sin(t * (1.1 + 0.31 * (i % 5)) + i * 2.3));
+      if (on == 0) continue;
+      final c = Offset(x, y);
+      paintGlow(canvas, c, 4.5, color.withValues(alpha: 0.85 * on));
+      canvas.drawCircle(c, 0.8, Paint()..color = Colors.white.withValues(alpha: on));
+    }
+    // The star, shining, a sparkle turning slowly over it.
+    const star = Offset(50, 5);
+    final shine = 0.5 + 0.5 * math.sin(t * 1.6);
+    paintGlow(canvas, star, 13 + 3 * shine, _gold.withValues(alpha: 0.3 + 0.4 * shine));
+    final points = Path();
+    for (var k = 0; k < 10; k++) {
+      final a = -math.pi / 2 + k * math.pi / 5;
+      final r = k.isEven ? 6.5 : 2.8;
+      final p = star + Offset(math.cos(a), math.sin(a)) * r;
+      k == 0 ? points.moveTo(p.dx, p.dy) : points.lineTo(p.dx, p.dy);
+    }
+    canvas
+      ..drawPath(points..close(), Paint()..color = _gold)
+      ..drawPath(
+        points,
+        Paint()
+          ..color = const Color(0xFFB8860B)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.6,
+      );
+    final ray = Paint()
+      ..color = Colors.white.withValues(alpha: 0.2 + 0.4 * shine)
+      ..strokeWidth = 0.7
+      ..strokeCap = StrokeCap.round;
+    for (var k = 0; k < 2; k++) {
+      final a = t * 0.4 + k * math.pi / 2;
+      final d = Offset(math.cos(a), math.sin(a)) * (7 + 2.5 * shine);
+      canvas.drawLine(star - d, star + d, ray);
+    }
+  }
+}
+
 /// A Christmas bauble in the line's colour, with a gold cap and a glow;
 /// ringed in gold when selected.
 class _BaublePainter extends CustomPainter {
@@ -465,8 +748,9 @@ class _BaublePainter extends CustomPainter {
     final r = s / 2 - 1.2;
     final c = size.center(Offset(0, s * 0.08));
     final tint = color ?? _red;
+    final halo = selected ? 8.0 : 6.0;
+    paintGlow(canvas, c, r + halo, (selected ? _gold : tint).withValues(alpha: selected ? 0.9 : 0.55), solid: (r - 1) / (r + halo));
     canvas
-      ..drawCircle(c, r + 1, glow((selected ? _gold : tint).withValues(alpha: selected ? 0.9 : 0.55), selected ? 4 : 3))
       ..drawRRect(
         RRect.fromRectAndRadius(Rect.fromCenter(center: c - Offset(0, r + 0.4), width: r * 0.75, height: r * 0.45), const Radius.circular(1)),
         Paint()..color = _gold,

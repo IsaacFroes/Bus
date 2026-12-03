@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -7,7 +9,9 @@ import '../l10n/app_localizations.dart';
 import '../map/city_map.dart';
 import '../map/map_style.dart';
 import '../widgets/line_badge.dart';
+import 'ambient.dart';
 import 'app_look.dart';
+import 'drift.dart';
 import 'kit.dart';
 import 'pixel_decor.dart';
 
@@ -49,9 +53,33 @@ class MineLook extends AppLook {
   Size busSize({required bool heading}) => Size(_cart.width * _cell, _cart.height * _cell);
 
   @override
+  bool get animated => true;
+
+  /// The cart rattles on its rails, puffing dust.
+  @override
   Widget bus(BuildContext context, String lineRef, double? bearing) {
     final heading = screenHeading(bearing ?? 90, MapCamera.of(context).rotationRad);
-    return CustomPaint(painter: _CartPainter(lineRef, facingRight: math.sin(heading) >= 0));
+    final right = math.sin(heading) >= 0;
+    final phase = Ambient.phase(lineRef);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CustomPaint(painter: _RailsPainter(facingRight: right)),
+        AmbientMotion(
+          transform: (t) => Matrix4.translationValues(0, _rattle(t + phase) ? -_cell / 2 : 0, 0),
+          child: CustomPaint(painter: _CartPainter(lineRef, facingRight: right)),
+        ),
+        AmbientPaint((time) => _DustPainter(time, facingRight: right, phase: phase)),
+      ],
+    );
+  }
+
+  /// Whether a rattling cart is jolted up at [t] seconds: now and then, in
+  /// steps, as pixel art moves.
+  static bool _rattle(double t) {
+    final step = (t * 6).floor();
+    final noise = math.sin(step * 12.9898) * 43758.5453;
+    return noise - noise.floorToDouble() < 0.3;
   }
 
   @override
@@ -65,10 +93,12 @@ class MineLook extends AppLook {
         }),
       );
 
+  /// A lantern, flickering.
   @override
-  Widget user(BuildContext context, {required bool manual}) => CustomPaint(
-        size: const Size(30, 36),
-        painter: _LanternPainter(manual: manual),
+  Widget user(BuildContext context, {required bool manual}) => SizedBox(
+        width: 30,
+        height: 36,
+        child: AmbientPaint((time) => _LanternPainter(time, manual: manual)),
       );
 
   @override
@@ -86,9 +116,58 @@ class MineLook extends AppLook {
         ),
       );
 
-  /// Darkness closing in at the edges, as in a mine.
+  /// The miners' canary in its cage, hopping about and now and then
+  /// singing.
   @override
-  Widget? mapOverlay(BuildContext context) => vignette(const Color(0x99000000), from: 0.5);
+  Widget? plazaMayor(BuildContext context) => const AmbientPaint(_CanaryPainter.new);
+
+  /// Darkness closing in at the edges, as in a mine, by flickering
+  /// torchlight; dust floating in it.
+  @override
+  Widget? mapOverlay(BuildContext context) => const Stack(
+        fit: StackFit.expand,
+        children: [
+          AmbientPaint(_TorchlightPainter.new),
+          Drift(bit: _mote, density: 0.25, minSize: 1.6, maxSize: 3, speed: 5, sway: 12, step: 1.5),
+        ],
+      );
+}
+
+/// A speck of dust catching the light, square as pixel art.
+void _mote(Canvas canvas, double size, double seed) {
+  canvas.drawRect(
+    Rect.fromCenter(center: Offset.zero, width: size, height: size),
+    Paint()
+      ..isAntiAlias = false
+      ..color = Color.lerp(_torch, _bone, seed)!.withValues(alpha: 0.25 + 0.3 * seed),
+  );
+}
+
+/// The dark at the edges, coming and going a little with the torches.
+class _TorchlightPainter extends CustomPainter {
+  _TorchlightPainter(this.time) : super(repaint: time);
+
+  final ValueListenable<double> time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = time.value;
+    final flicker = 0.5 * math.sin(t * 2.3) + 0.3 * math.sin(t * 5.1 + 1) + 0.2 * math.sin(t * 9.7 + 2);
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          rect.center,
+          size.shortestSide * 0.95,
+          [const Color(0x00000000), const Color(0x00000000), Color.fromRGBO(0, 0, 0, 0.6 + 0.06 * flicker)],
+          [0, 0.5 + 0.03 * flicker, 1],
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TorchlightPainter old) => old.time != time;
 }
 
 // ---------------------------------------------------------------------------
@@ -419,6 +498,100 @@ const _compass = Sprite([
   '...BBBBB...',
 ]);
 
+/// A birdcage: a hook, a brass dome, bars and a base [B], shaded [b].
+const _cage = Sprite([
+  '.....bBb.....',
+  '....b...b....',
+  '.....bBb.....',
+  '......B......',
+  '...BBBBBBB...',
+  '.BBbbbbbbbBB.',
+  'BBbbbbbbbbbBB',
+  'B..B..B..B..B',
+  'B..B..B..B..B',
+  'B..B..B..B..B',
+  'B..B..B..B..B',
+  'B..B..B..B..B',
+  'B..B..B..B..B',
+  'B..B..B..B..B',
+  'B..B..B..B..B',
+  'B..B..B..B..B',
+  'B..B..B..B..B',
+  'B..B..B..B..B',
+  'BBBBBBBBBBBBB',
+  'bbbbbbbbbbbbb',
+  '.bbbbbbbbbbb.',
+]);
+
+/// A canary, facing right: yellow [Y], wing and tail [y], eye [K], beak
+/// [O], feet [o].
+const _canary = Sprite([
+  '...YY.',
+  '..YYKO',
+  'yYYYY.',
+  '.YyyY.',
+  '..o.o.',
+]);
+
+/// A note of its song.
+const _note = Sprite([
+  '.NN',
+  '.N.',
+  'NN.',
+  'NN.',
+]);
+
+/// The canary in Plaza Mayor, 100 units square: in its cage, on a perch,
+/// hopping and turning round now and then, and singing (notes floating up
+/// out of the cage); a warm light round it. Moving a whole cell at a time,
+/// as pixel art does.
+class _CanaryPainter extends PartsPainter {
+  _CanaryPainter(super.time) : super(design: const Size.square(100));
+
+  static const _cell = 4.2;
+  static const _origin = Offset(50 - 13 * _cell / 2, 4);
+  static const _palette = {
+    'B': Color(0xFFD9B24C),
+    'b': Color(0xFF8F6B26),
+    'Y': Color(0xFFFFD43B),
+    'y': Color(0xFFE0A21B),
+    'K': _iron,
+    'O': Color(0xFFF28C28),
+    'o': Color(0xFFB4652A),
+  };
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    paintGlow(canvas, const Offset(50, 50), 52, _torch.withValues(alpha: 0.22));
+    Offset at(double col, double row) => _origin + Offset(col * _cell, row * _cell);
+    canvas.drawRect(Rect.fromPoints(at(1, 21), at(12, 22)), Paint()..color = const Color(0x59000000));
+    // Shadowy inside, so the bird stands out.
+    canvas.drawRect(Rect.fromPoints(at(1, 7), at(12, 18)), Paint()..color = const Color(0x7A120E0C));
+    _cage.paint(canvas, _origin, _cell, _palette);
+    // The perch, across the bars.
+    canvas.drawRect(Rect.fromPoints(at(1, 14), at(12, 15)), Paint()..color = const Color(0xFF7A5232));
+    // A hop every 2.6 seconds, turning round every other one.
+    const hop = 2.6;
+    final n = (t / hop).floor();
+    final up = (t % hop) < 0.25 ? 1 : 0;
+    final right = n.isEven;
+    final birdCol = right ? 3.0 : 4.0;
+    _canary.paint(canvas, at(birdCol, 9.0 - up), _cell, _palette, mirror: !right);
+    // Singing for a while every 9 seconds: notes rising out of the cage.
+    const song = 9.0, life = 1.8;
+    final into = t % song;
+    for (var i = 0; i < 3; i++) {
+      final age = into - 1 - i * 0.7;
+      if (age < 0 || age > life) continue;
+      final step = (age / life * 8).floor();
+      final beak = right ? birdCol + 6 : birdCol - 1;
+      final col = beak + (right ? 1 : -3) + (right ? 1 : -1) * (step ~/ 2);
+      final alpha = step < 5 ? 1.0 : (step < 7 ? 0.6 : 0.3);
+      _note.paint(canvas, at(col, 7.0 - step), _cell, {'N': const Color(0xFFEFE6D2).withValues(alpha: alpha)});
+    }
+  }
+}
+
 /// [sprite] scaled to fit, centred.
 class _SpritePainter extends CustomPainter {
   _SpritePainter(this.sprite, this.palette);
@@ -438,32 +611,75 @@ class _SpritePainter extends CustomPainter {
       old.sprite != sprite || old.palette.length != palette.length || old.palette.entries.any((e) => palette[e.key] != e.value);
 }
 
-/// A lantern with its glow: warm for the user, blue for a picked spot.
+/// A lantern with its glow flickering: warm for the user, blue for a picked
+/// spot.
 class _LanternPainter extends CustomPainter {
-  _LanternPainter({required this.manual});
+  _LanternPainter(this.time, {required this.manual}) : super(repaint: time);
 
+  final ValueListenable<double> time;
   final bool manual;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final t = time.value;
+    final flicker = 0.75 + 0.15 * math.sin(t * 11) + 0.1 * math.sin(t * 17 + 2);
+    // The flame flares in steps, as pixel art does.
+    final flare = (t * 5).floor() % 3 == 0;
     final light = manual ? _ore : const Color(0xFFFFD166);
     final cell = math.min(size.width / _lantern.width, size.height / _lantern.height);
     final offset = Offset((size.width - _lantern.width * cell) / 2, (size.height - _lantern.height * cell) / 2);
-    canvas.drawCircle(offset + Offset(_lantern.width * cell / 2, 6.5 * cell), size.width * 0.55, glow(light.withValues(alpha: 0.5), 8));
+    paintGlow(canvas, offset + Offset(_lantern.width * cell / 2, 6.5 * cell), size.width * (0.75 + 0.1 * flicker), light.withValues(alpha: 0.6 * flicker));
     _lantern.paint(canvas, offset, cell, {
       'K': _iron,
       'y': Color.lerp(light, Colors.white, 0.55)!,
       'O': manual ? const Color(0xFF2E8FA0) : const Color(0xFFE8792B),
-      'Y': light,
+      'Y': flare ? Color.lerp(light, Colors.white, 0.45)! : light,
     });
   }
 
   @override
-  bool shouldRepaint(_LanternPainter old) => old.manual != manual;
+  bool shouldRepaint(_LanternPainter old) => old.time != time || old.manual != manual;
 }
 
-/// The cart with ore in the line's colour and its number on the side,
-/// dust trailing behind.
+/// The rails under a cart.
+class _RailsPainter extends CustomPainter {
+  const _RailsPainter({required this.facingRight});
+
+  final bool facingRight;
+
+  @override
+  void paint(Canvas canvas, Size size) => _cart.paint(
+        canvas,
+        Offset.zero,
+        size.width / _cart.width,
+        const {'=': Color(0xFFB8BCC8), 't': Color(0xFF5A3A22)},
+        mirror: facingRight,
+      );
+
+  @override
+  bool shouldRepaint(_RailsPainter old) => old.facingRight != facingRight;
+}
+
+/// Puffs of dust trailing behind a cart, in its cells.
+class _DustPainter extends PartsPainter {
+  _DustPainter(super.time, {required super.facingRight, required super.phase})
+      : super(design: Size(_cart.width.toDouble(), _cart.height.toDouble()));
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    final puff = Paint()..isAntiAlias = false;
+    for (var i = 0; i < 3; i++) {
+      final age = (t / 0.9 + i / 3) % 1;
+      // In whole cells, as pixel art moves.
+      final x = 18 + (age * 4).floorToDouble();
+      final y = 3.0 + 2 * (i % 2);
+      canvas.drawRect(Rect.fromLTWH(x, y, age < 0.5 ? 3 : 2, 1), puff..color = const Color(0xFFE8DCC0).withValues(alpha: 0.6 * (1 - age)));
+    }
+  }
+}
+
+/// The cart with ore in the line's colour and its number on the side; its
+/// rails and dust are [_RailsPainter]'s and [_DustPainter]'s.
 class _CartPainter extends CustomPainter {
   _CartPainter(this.lineRef, {required this.facingRight});
 
@@ -487,9 +703,6 @@ class _CartPainter extends CustomPainter {
         'r': const Color(0xFFD0D2DA),
         'T': const Color(0xFF1E1E22),
         'H': const Color(0xFFA0A0A8),
-        '=': const Color(0xFFB8BCC8),
-        't': const Color(0xFF5A3A22),
-        '-': const Color(0x99E8DCC0),
       },
       mirror: facingRight,
     );

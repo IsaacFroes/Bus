@@ -15,7 +15,7 @@ targeting Android and Windows, with iOS planned.
 - **Search**: stops by street name or stop number.
 - **Stop page**: pick a line to see its route and all its buses; tap an arrival to see that bus.
 - **Settings**: language (English, Español, Português, or the phone's), theme (see below),
-  timetable times on/off,
+  animations on/off, timetable times on/off,
   export and import of favorites (as text to share or paste), and About (version, author, AI
   disclaimer, data sources, open-source licences).
 - **Updates** (Android): the app finds new versions on its GitHub releases and installs them
@@ -28,6 +28,8 @@ targeting Android and Windows, with iOS planned.
   map), Space (rockets on a star chart), Atlantis (submarines in a sunken city), Mine carts
   (carts in tunnels, in blocks), Pixel (a retro game world), Cyberpunk (neon at night),
   Christmas (reindeer sleighs in a snowy town) and Halloween (pumpkin coaches under the moon).
+  All but Classic move a little: snow and leaves falling, wheels turning, lanterns flickering.
+  Each hides something in Plaza Mayor.
 - Maps stay north-up by default; the compass button toggles rotation.
 - Buses move smoothly on every map between live updates (see below).
 - Pull a list down to refresh it (live data refreshes on its own too).
@@ -150,8 +152,35 @@ compass. Settings picks one; it's kept in the app's preferences and carried in t
 subclass, its entry in `AppLook.all`, and its name and description in the translations.
 [lib/themes/kit.dart](lib/themes/kit.dart) has what they share: text and component themes,
 pixel-art sprites, centred labels, drawings and compass needles for markers.
-[lib/themes/drift.dart](lib/themes/drift.dart) makes things drift over the map (snow, petals,
-leaves, bubbles); it stays still when the phone asks for less motion.
+
+Every theme but Classic is animated, gently, so the buses stay the point. Each map has one clock
+([lib/themes/ambient.dart](lib/themes/ambient.dart)) that its scenery and markers move by. It
+runs at most 30 frames a second, and only while the map is on screen, the theme moves, the
+Animations switch in Settings is on, and the phone doesn't ask for less motion; otherwise
+everything holds still where it is. A marker's moving parts (wheels, a flame, a lantern) are
+drawn by their own painter over or under the still drawing, which isn't redrawn for them; a
+marker that moves as a whole (a bobbing ghost, a trotting reindeer) is moved without being
+redrawn. While anything moves the whole map is redrawn, fifty buses and all, so markers draw their
+glows with gradients and layered strokes (`paintGlow`, `paintHalo` in kit.dart), not blurs: a
+blur is costly to draw, and blurred hover cars made Cyberpunk stutter on a phone.
+[lib/themes/drift.dart](lib/themes/drift.dart) makes things drift over the map, blown by gusts
+of wind (snow, petals, leaves, bubbles, rain, dust). The occasional passers-by (fish, a
+butterfly, a shooting star, a tumbleweed) cross the screen for a few seconds every half minute
+or so.
+
+Each theme hides a surprise in Plaza Mayor (`AppLook.plazaMayor`, put on the map by
+`PlazaMayorLayer` in [lib/widgets/bus_map.dart](lib/widgets/bus_map.dart)). It stands in the
+middle of the square, upright on the screen and rising over the square's northern half, so the
+square's name to the south stays readable. It's some 50 m tall on the ground, but never smaller
+than 36 pixels nor bigger than 320, and it fades in as the map zooms in on the city centre. It
+sits under the scenery and the markers, and taps go through it to the map. One for each theme:
+Classic, a frog on a lily pad (for the one on the University's façade); Seasons, tulips with a
+bee, a beach umbrella with a bouncing ball, a hedgehog by a pile of leaves, or a penguin skating
+round an ice rink; Western, a wind pump filling a trough; Space, an astronaut drifting (as on
+the New Cathedral); Mine carts, a canary in its cage, hopping and singing; Pixel, a treasure
+chest that springs open to show off a coin; Cyberpunk, a hologram of a cat; Atlantis, an
+octopus between fronds of seaweed; Christmas, a big tree, lit, with presents; and Halloween, a
+cauldron bubbling over a fire.
 
 - **Classic**: Material blue, OpenStreetMap's colours, light or dark like the phone.
 - **Seasons**: light, in Nunito with Fredoka for titles. It follows the date: spring from 20
@@ -161,39 +190,54 @@ leaves, bubbles); it stays still when the phone asks for less motion.
   and ice). Buses are buses seen from the side, dressed for the season on the roof (flowers, a
   surfboard, leaves, snow); stops are flowers, suns, leaves or snowflakes; petals, leaves or
   snow drift over the map in spring, autumn and winter, and the sun glares in summer.
+  Moving: the buses' wheels turn; a butterfly now and then in spring, clouds' shadows drifting
+  over the town in summer; the user's sign turns (blossom, sun), sways (leaf) or rocks
+  (snowman).
 - **Western**: light only. The UI is parchment and ink, set in IM Fell English with Rye for
   titles and line numbers. The map uses the same data drawn by hand: lines wobble slightly
   (noise in map coordinates, so it lines up across tiles), fields, woods, water and buildings
   get engraved patterns, and a paper texture and a vignette lie over it. Buses are covered
   wagons in the line's colour pulled by a horse that faces the way they're going; stops are
-  inked rings, the picked spot a star, and the compass a compass rose.
+  inked rings, the picked spot a star, and the compass a compass rose. Moving: the wheels turn
+  and the horse trots, the star gleams, and now and then a tumbleweed bounces by.
 - **Space**: dark. Exo 2, with Orbitron for titles and numbers. Stars behind the map, glowing
   light lanes down the main roads, water as a violet nebula. Buses are rockets in the line's
   colour pointing where they're heading, their number in a porthole; stops are beacons, the
-  user a ringed planet, the compass a heading dial.
+  user a ringed planet, the compass a heading dial. Moving: the exhaust flickers, the planet
+  floats, stars twinkle, and a shooting star crosses now and then.
 - **Mine carts**: dark, in Pixelify Sans. The map is pixel art in 4-pixel blocks, as a mine:
   streets are tunnels (lit, with rails along the main ones), buildings rock with ore in it,
   parks moss, water underground lakes. Buses are mine carts carrying ore in the line's colour,
-  facing the way they go; the user is a lantern.
+  facing the way they go; the user is a lantern. Moving, in steps as pixel art does: the carts
+  jolt on their rails puffing dust, the lantern flickers, the darkness at the edges wavers with
+  the torches, and dust floats.
 - **Pixel**: dark menus like a retro game's, in VT323 with Press Start 2P for titles and
   numbers. The map is a game's world map in 4-pixel blocks: a grassy town with sand streets,
-  red roofs, pixel trees and waves. Buses are pixel buses; the user is a heart.
+  red roofs, pixel trees and waves. Buses are pixel buses; the user is a heart. Moving, in
+  steps: the buses bob on their wheels, the heart beats, clouds drift over.
 - **Cyberpunk**: dark, in Chakra Petch, with cut corners. A grid under the map, neon edges on
   the main roads and landmarks, scanlines over it. Buses are hover cars trailing light along
-  their heading; stops are hexagons, the user a targeting reticle.
+  their heading; stops are hexagons, the user a targeting reticle. Moving: the glow under the
+  cars breathes and their thrusters flicker, the reticle turns, a scan sweeps down the screen,
+  and a light neon rain falls.
 - **Atlantis**: dark, in Nunito with Cinzel for titles. The city on the sea floor: sand roads,
   ruins edged in sea light, kelp in the parks, golden temples for landmarks, the river a
   glowing trench, light rippling over everything (a texture made on the phone) and slanting
   down from the surface, bubbles rising. Buses are submarines with their number in a porthole;
-  stops are portholes, the user a jellyfish, the compass a trident.
+  stops are portholes, the user a jellyfish, the compass a trident. Moving: the propellers turn,
+  trailing bubbles, the jellyfish pulses, the light sways, and now and then a shoal of fish
+  passes in the gloom.
 - **Christmas**: dark, in Nunito with Mountains of Christmas for titles. A snowy town at night:
   white roofs, cleared streets between snowbanks, fairy lights in four colours along the main
   streets, landmarks lit gold, a frozen river, snow falling. Buses are sleighs pulled by a
-  reindeer; stops are baubles, the user a Christmas tree (a present for a picked spot).
+  reindeer; stops are baubles, the user a Christmas tree (a present for a picked spot). Moving:
+  the reindeer trot, the tree's lights twinkle, and the snow blows in gusts.
 - **Halloween**: dark, in Nunito with Creepster for titles. A haunted town: lanterns down the
   main streets, lit windows, graveyards and bare trees, murky water glowing at its edges, fog,
-  and the full moon with bats. Buses are pumpkin coaches; stops are tombstones, the user a
-  ghost (a jack-o'-lantern for a picked spot).
+  and the full moon. Buses are pumpkin coaches; stops are tombstones, the user a ghost (a
+  jack-o'-lantern for a picked spot). Moving: bats flit round the moon and wisps of cloud cross
+  it, the coaches' lanterns swing and flicker with magic sparkling behind, and the ghost
+  floats.
 
 `MapStyle` adds, besides colours and widths: fill patterns, dashes, glows (blurred lines,
 outlines and name halos), a `wobble` amount, `pixel` (draw the map in blocks, one pixel each,

@@ -173,6 +173,36 @@ Paint glow(Color color, double blur) => Paint()
   ..color = color
   ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
 
+/// A glow round [shape]'s edge in [color], [spread] wide each way: strokes
+/// fading outwards (fill the shape after). Like a blurred copy ([glow]) but
+/// far cheaper, for markers drawn by the dozen.
+void paintHalo(Canvas canvas, Path shape, Color color, {double spread = 4}) {
+  final stroke = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeJoin = StrokeJoin.round;
+  for (final (k, a) in const [(1.0, 0.1), (0.78, 0.16), (0.56, 0.24), (0.34, 0.36), (0.14, 0.5)]) {
+    canvas.drawPath(
+      shape,
+      stroke
+        ..strokeWidth = 2 * spread * k
+        ..color = color.withValues(alpha: color.a * a),
+    );
+  }
+}
+
+/// A soft glow round [centre], [color] fading out by [radius]: like a
+/// blurred circle ([glow]) but much cheaper, for things drawn by the dozen
+/// or every frame. [solid] is how far out (a fraction of [radius]) it keeps
+/// its full colour, for a glow round a disc.
+void paintGlow(Canvas canvas, Offset centre, double radius, Color color, {double solid = 0}) => canvas.drawCircle(
+      centre,
+      radius,
+      Paint()
+        ..shader = solid > 0
+            ? ui.Gradient.radial(centre, radius, [color, color, color.withValues(alpha: 0)], [0, solid, 1])
+            : ui.Gradient.radial(centre, radius, [color, color.withValues(alpha: color.a * 0.6), color.withValues(alpha: 0)], [0, 0.35, 1]),
+    );
+
 /// A darkening at the map's edges, in [color].
 Widget vignette(Color color, {double from = 0.6, double radius = 0.95}) => IgnorePointer(
       child: DecoratedBox(
@@ -208,14 +238,16 @@ class GlyphPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    var h = size.height * scale;
-    var w = glyph.width * h / glyph.height;
-    if (w > size.width * scale) {
-      h *= size.width * scale / w;
-      w = size.width * scale;
-    }
+    final (at, s) = frame(glyph, size, scale: scale);
     if (halo != null) canvas.drawCircle(size.center(Offset.zero), size.shortestSide * 0.4, glow(halo!, haloBlur));
-    glyph.paint(canvas, Offset((size.width - w) / 2, (size.height - h) / 2), h, fill: fill, line: ink);
+    glyph.paint(canvas, at, glyph.height * s, fill: fill, line: ink);
+  }
+
+  /// Where it puts [glyph] in [size]: the drawing's top-left, and how many
+  /// pixels to its unit (to find a spot on it).
+  static (Offset, double) frame(Glyph glyph, Size size, {double scale = 0.9}) {
+    final s = math.min(size.height * scale / glyph.height, size.width * scale / glyph.width);
+    return (Offset((size.width - glyph.width * s) / 2, (size.height - glyph.height * s) / 2), s);
   }
 
   @override

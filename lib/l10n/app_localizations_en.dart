@@ -809,4 +809,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lookHalloweenSub =>
       'A haunted town under the moon, with buses as pumpkin coaches';
+
+  @override
+  String get animationsTitle => 'Animations';
+
+  @override
+  String get animationsSub =>
+      'Snow, falling leaves and other movement on the maps. Turning them off saves battery';
 }

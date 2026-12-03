@@ -1,7 +1,7 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../map/city_map.dart';
 import '../map/map_style.dart';
 import '../widgets/line_badge.dart';
+import 'ambient.dart';
 import 'app_look.dart';
 import 'glyphs.dart' as glyphs;
 import 'kit.dart';
@@ -48,8 +49,17 @@ class HalloweenLook extends AppLook {
   Size busSize({required bool heading}) => _CoachPainter.design * 0.8;
 
   @override
-  Widget bus(BuildContext context, String lineRef, double? bearing) =>
-      CustomPaint(painter: _CoachPainter(lineRef, facingRight: facesRight(bearing, MapCamera.of(context).rotationRad)));
+  bool get animated => true;
+
+  /// The lantern flickers and swings; magic sparkles trail behind.
+  @override
+  Widget bus(BuildContext context, String lineRef, double? bearing) {
+    final right = facesRight(bearing, MapCamera.of(context).rotationRad);
+    return MovingParts(
+      still: _CoachPainter(lineRef, facingRight: right),
+      over: (time) => _MagicPainter(time, facingRight: right, phase: Ambient.phase(lineRef)),
+    );
+  }
 
   @override
   Widget stop(BuildContext context, {Color? color, required bool selected, required double size}) => CustomPaint(
@@ -57,14 +67,21 @@ class HalloweenLook extends AppLook {
         painter: _TombstonePainter(color: color, selected: selected),
       );
 
-  /// A ghost; a jack-o'-lantern for a picked spot.
+  /// A ghost floating; a jack-o'-lantern for a picked spot.
   @override
-  Widget user(BuildContext context, {required bool manual}) => CustomPaint(
-        size: const Size.square(34),
-        painter: manual
-            ? GlyphPainter(glyphs.pumpkin, fill: _orange, ink: _ink, halo: _orange.withValues(alpha: 0.7))
-            : GlyphPainter(glyphs.ghost, fill: _ghostly, ink: const Color(0xFF2A1F3A), halo: _slime.withValues(alpha: 0.55)),
-      );
+  Widget user(BuildContext context, {required bool manual}) => manual
+      ? CustomPaint(
+          size: const Size.square(34),
+          painter: GlyphPainter(glyphs.pumpkin, fill: _orange, ink: _ink, halo: _orange.withValues(alpha: 0.7)),
+        )
+      : AmbientMotion(
+          transform: (t) => Matrix4.translationValues(1.5 * math.sin(t * 0.7), -2.5 * math.sin(t * 1.6), 0)
+            ..rotateZ(0.07 * math.sin(t * 0.7 + 0.8)),
+          child: CustomPaint(
+            size: const Size.square(34),
+            painter: GlyphPainter(glyphs.ghost, fill: _ghostly, ink: const Color(0xFF2A1F3A), halo: _slime.withValues(alpha: 0.55)),
+          ),
+        );
 
   @override
   Widget compass(BuildContext context, {required double rotation, required bool locked}) => Transform.rotate(
@@ -75,12 +92,18 @@ class HalloweenLook extends AppLook {
         ),
       );
 
+  /// A witch's cauldron on a fire, its brew bubbling and steaming.
+  @override
+  Widget? plazaMayor(BuildContext context) =>
+      const MovingParts(under: _FirePainter.new, still: _CauldronPainter(), over: _BrewPainter.new);
+
   @override
   Widget? mapOverlay(BuildContext context) => Stack(
         fit: StackFit.expand,
         children: [
           vignette(const Color(0xB0120818), from: 0.5),
           const IgnorePointer(child: CustomPaint(painter: _MoonPainter())),
+          AmbientPaint(_NightSkyPainter.new),
         ],
       );
 }
@@ -326,14 +349,16 @@ final _patterns = <PatternArt>[
   ),
 ];
 
-/// The full moon near a corner, glowing, with bats; below the map's top
-/// buttons.
+/// Where the moon is: near a corner, below the map's top buttons.
+Offset _moon(Size size) => Offset(size.width - 48, 108);
+
+/// The full moon, glowing.
 class _MoonPainter extends CustomPainter {
   const _MoonPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width - 48, 108);
+    final c = _moon(size);
     canvas
       ..drawCircle(c, 150, Paint()..shader = ui.Gradient.radial(c, 150, [const Color(0x33E8F0C0), const Color(0x00E8F0C0)]))
       ..drawCircle(c, 19, glow(const Color(0x99F3EDC8), 8))
@@ -343,21 +368,69 @@ class _MoonPainter extends CustomPainter {
       ..drawCircle(c + const Offset(-5, -4), 3.5, crater)
       ..drawCircle(c + const Offset(6, 5), 2.5, crater)
       ..drawCircle(c + const Offset(-2, 8), 1.6, crater);
-    for (final (o, h) in const [(Offset(-62, 22), 11.0), (Offset(-30, 34), 8.0), (Offset(-88, 48), 7.0)]) {
-      final w = glyphs.bat.width * h / 100;
-      glyphs.bat.paint(canvas, c + o - Offset(w / 2, h / 2), h, fill: _ink, line: _ink);
-    }
   }
 
   @override
   bool shouldRepaint(_MoonPainter old) => false;
 }
 
+/// Bats flitting round the moon, and now and then a wisp of cloud drifting
+/// across it.
+class _NightSkyPainter extends CustomPainter {
+  _NightSkyPainter(this.time) : super(repaint: time);
+
+  final ValueListenable<double> time;
+
+  // Each bat's orbit: its size, half-widths across and up, turns a second
+  // (negative: the other way), and where it starts.
+  static const _bats = [(11.0, 74.0, 30.0, 0.16, 0.4), (8.0, 48.0, 20.0, -0.23, 2.2), (7.0, 104.0, 40.0, 0.11, 4.1)];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = time.value;
+    final moon = _moon(size);
+
+    // The cloud: across the moon from the right every minute, seen only
+    // near it.
+    const span = 320.0;
+    final x = moon.dx + 160 - (t * 5.5) % span;
+    final fade = (1 - (x - moon.dx).abs() / 150).clamp(0.0, 1.0);
+    if (fade > 0) {
+      final cloud = Paint()
+        ..color = const Color(0xFF2E2440).withValues(alpha: 0.75 * fade)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+      final y = moon.dy + 6;
+      canvas
+        ..drawOval(Rect.fromCenter(center: Offset(x, y), width: 58, height: 9), cloud)
+        ..drawOval(Rect.fromCenter(center: Offset(x + 14, y - 5), width: 30, height: 8), cloud)
+        ..drawOval(Rect.fromCenter(center: Offset(x - 22, y + 3), width: 26, height: 6), cloud);
+    }
+
+    for (final (h, rx, ry, turns, start) in _bats) {
+      final a = start + t * turns * 2 * math.pi;
+      // Wings beating; nearer (lower on the orbit) a little bigger.
+      final beat = 0.45 + 0.55 * math.sin(t * 11 + start * 3).abs();
+      final near = 1 + 0.15 * math.sin(a);
+      final c = moon + Offset(rx * math.cos(a), ry * math.sin(a) - 4);
+      final w = glyphs.bat.width * h / 100;
+      canvas
+        ..save()
+        ..translate(c.dx, c.dy)
+        ..scale(near * beat, near);
+      glyphs.bat.paint(canvas, Offset(-w / 2, -h / 2), h, fill: _ink, line: _ink);
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_NightSkyPainter old) => old.time != time;
+}
+
 // ---------------------------------------------------------------------------
 // Markers.
 
-/// A pumpkin coach in the line's colour, its number on the side, a lantern
-/// out front and magic sparkling behind; facing the way it goes.
+/// A pumpkin coach in the line's colour, its number on the side; facing the
+/// way it goes. Its lantern and magic are [_MagicPainter]'s.
 class _CoachPainter extends CustomPainter {
   _CoachPainter(this.lineRef, {required this.facingRight});
 
@@ -387,24 +460,13 @@ class _CoachPainter extends CustomPainter {
     }
     canvas.drawOval(Rect.fromLTRB(8, h - 5, w - 6, h), Paint()..color = Colors.black.withValues(alpha: 0.4));
 
-    // Sparkles trailing behind.
-    for (final (o, r, c) in const [(Offset(66, 16), 1.8, _slime), (Offset(71, 26), 1.4, _witch), (Offset(64, 33), 1.2, _slime)]) {
-      canvas
-        ..drawCircle(o, r * 2.4, glow(c.withValues(alpha: 0.7), 2.5))
-        ..drawCircle(o, r, Paint()..color = Colors.white);
-    }
-
-    // The lantern on its curled pole.
-    canvas
-      ..drawPath(
-        Path()
-          ..moveTo(16, 22)
-          ..quadraticBezierTo(9, 12, 4, 14),
-        ink..strokeWidth = 1.4,
-      )
-      ..drawCircle(const Offset(5, 18.5), 5, glow(_orange.withValues(alpha: 0.8), 3))
-      ..drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(2.5, 15.5, 5, 6), const Radius.circular(1.5)), Paint()..color = const Color(0xFFFFC14D))
-      ..drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(2.5, 15.5, 5, 6), const Radius.circular(1.5)), ink..strokeWidth = 1);
+    // The curled pole the lantern hangs from ([_MagicPainter]).
+    canvas.drawPath(
+      Path()
+        ..moveTo(16, 22)
+        ..quadraticBezierTo(9, 12, 4, 14),
+      ink..strokeWidth = 1.4,
+    );
 
     // The pumpkin: three lobes, the middle in front, under a glow.
     const top = 7.0, bottom = 39.0;
@@ -413,7 +475,14 @@ class _CoachPainter extends CustomPainter {
       Rect.fromLTRB(33, top + 2, 61, bottom),
       Rect.fromLTRB(23, top, 51, bottom + 1),
     ];
-    canvas.drawOval(Rect.fromLTRB(13, top, 61, bottom), glow(color.withValues(alpha: 0.5), 6));
+    // A glow behind, a gradient squeezed to an oval rather than a blur:
+    // there may be fifty coaches on the map.
+    canvas
+      ..save()
+      ..translate(37, (top + bottom) / 2)
+      ..scale(1, (bottom - top + 24) / 72);
+    paintGlow(canvas, Offset.zero, 36, color.withValues(alpha: 0.5), solid: 0.45);
+    canvas.restore();
     for (final lobe in lobes) {
       canvas
         ..drawOval(
@@ -492,6 +561,209 @@ class _CoachPainter extends CustomPainter {
   bool shouldRepaint(_CoachPainter old) => old.lineRef != lineRef || old.facingRight != facingRight;
 }
 
+/// A pumpkin coach's moving parts: its lantern swinging and flickering,
+/// and magic sparkling behind it.
+class _MagicPainter extends PartsPainter {
+  _MagicPainter(super.time, {required super.facingRight, required super.phase}) : super(design: _CoachPainter.design);
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    // Sparkles: from the back of the pumpkin, drifting off and fading.
+    const life = 1.6;
+    for (var i = 0; i < 4; i++) {
+      final age = (t / life + i / 4) % 1;
+      final k = (t / life + i / 4).floor() + i;
+      final y = 15 + ((k * 7) % 5) * 4.5;
+      final o = Offset(62 + age * 11, y - age * 4);
+      final r = 1.8 * (1 - age);
+      final color = i.isEven ? _slime : _witch;
+      paintGlow(canvas, o, r * 2.4 + 4, color.withValues(alpha: 0.75 * (1 - age)));
+      canvas.drawCircle(o, r, Paint()..color = Colors.white.withValues(alpha: 1 - age * 0.6));
+    }
+
+    // The lantern, swinging from the pole's tip.
+    final flicker = 0.8 + 0.12 * math.sin(t * 13) + 0.08 * math.sin(t * 7.3 + 1);
+    canvas
+      ..save()
+      ..translate(4.5, 14)
+      ..rotate(0.18 * math.sin(t * 2.4))
+      ..translate(-4.5, -14);
+    const box = Rect.fromLTWH(2.5, 15.5, 5, 6);
+    paintGlow(canvas, const Offset(5, 18.5), 9 + 2 * flicker, _orange.withValues(alpha: 0.85 * flicker));
+    canvas
+      ..drawLine(const Offset(4.5, 14), const Offset(5, 15.5), Paint()..color = _ink..strokeWidth = 0.8)
+      ..drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(1.5)), Paint()..color = Color.lerp(_orange, const Color(0xFFFFD970), flicker)!)
+      ..drawRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(1.5)),
+        Paint()
+          ..color = _ink
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      )
+      ..restore();
+  }
+}
+
+/// The cauldron in Plaza Mayor, 100 units square: an iron pot on stubby
+/// legs over crossed logs, full of green brew, a ladle in it. Its fire is
+/// [_FirePainter]'s and its bubbles and steam [_BrewPainter]'s.
+class _CauldronPainter extends CustomPainter {
+  const _CauldronPainter();
+
+  static const _brew = Offset(50, 42);
+
+  static final Path _pot = Path()
+    ..moveTo(24, 42)
+    ..cubicTo(13, 53, 16, 76, 36, 80)
+    ..lineTo(64, 80)
+    ..cubicTo(84, 76, 87, 53, 76, 42)
+    ..close();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..scale(size.width / 100, size.height / 100);
+    final iron = Paint()
+      ..color = const Color(0xFF16111C)
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    // Logs, crossed.
+    for (final turn in [-0.16, 0.16]) {
+      canvas
+        ..save()
+        ..translate(50, 90)
+        ..rotate(turn)
+        ..drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 44, height: 5.5), const Radius.circular(2.5)), Paint()..color = const Color(0xFF4A2E1E))
+        ..drawCircle(Offset(turn > 0 ? 20 : -20, 0), 2.2, Paint()..color = const Color(0xFF8A6040))
+        ..restore();
+    }
+    canvas
+      ..drawLine(const Offset(34, 78), const Offset(29, 90), iron)
+      ..drawLine(const Offset(66, 78), const Offset(71, 90), iron)
+      ..drawPath(
+        _pot,
+        Paint()
+          ..shader = ui.Gradient.linear(const Offset(16, 0), const Offset(86, 0), [
+            const Color(0xFF443A52),
+            const Color(0xFF1C1624),
+            const Color(0xFF0D0A12),
+          ], [0, 0.45, 1]),
+      )
+      ..drawPath(
+        _pot,
+        Paint()
+          ..color = _witch.withValues(alpha: 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      )
+      // The rim, and the brew in it.
+      ..drawOval(Rect.fromCenter(center: _brew, width: 60, height: 13), Paint()..color = const Color(0xFF2E2638))
+      ..drawOval(
+        Rect.fromCenter(center: _brew, width: 60, height: 13),
+        Paint()
+          ..color = _witch.withValues(alpha: 0.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      )
+      ..drawOval(
+        Rect.fromCenter(center: _brew + const Offset(0, 0.5), width: 50, height: 8),
+        Paint()..shader = ui.Gradient.radial(_brew, 25, [const Color(0xFFD2F7A6), _slime, const Color(0xFF5E9E33)], [0, 0.5, 1]),
+      )
+      // The ladle's handle.
+      ..drawLine(
+        const Offset(60, 42),
+        const Offset(74, 19),
+        Paint()
+          ..color = const Color(0xFF7A5232)
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round,
+      )
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_CauldronPainter old) => false;
+}
+
+/// The fire under the cauldron ([_CauldronPainter]): flames licking up
+/// round the pot, flickering, and their glow.
+class _FirePainter extends PartsPainter {
+  _FirePainter(super.time) : super(design: const Size.square(100));
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    canvas.drawOval(Rect.fromCenter(center: const Offset(50, 93), width: 74, height: 9), Paint()..color = const Color(0x80000000));
+    final flicker = 0.5 + 0.3 * math.sin(t * 9) + 0.2 * math.sin(t * 13.7 + 1);
+    paintGlow(canvas, const Offset(50, 80), 36 + 4 * flicker, _orange.withValues(alpha: 0.35 + 0.15 * flicker));
+    for (var i = 0; i < 5; i++) {
+      final x = 30.0 + i * 10;
+      final h = 16 + 5 * math.sin(t * (7 + i * 1.3) + i * 2) + 3 * math.sin(t * 11.1 + i);
+      final sway = 1.5 * math.sin(t * 5 + i);
+      for (final (k, color) in [(1.0, _orange), (0.55, const Color(0xFFFFD34D))]) {
+        final w = 9 * k, top = h * k;
+        canvas.drawPath(
+          Path()
+            ..moveTo(x - w / 2, 90)
+            ..cubicTo(x - w / 2, 90 - top * 0.5, x - w * 0.1 + sway, 90 - top * 0.7, x + sway, 90 - top)
+            ..cubicTo(x + w * 0.1 + sway, 90 - top * 0.7, x + w / 2, 90 - top * 0.5, x + w / 2, 90)
+            ..close(),
+          Paint()..color = color,
+        );
+      }
+    }
+  }
+}
+
+/// The cauldron's brew ([_CauldronPainter]) glowing, bubbles swelling and
+/// bursting on it, and wisps of steam rising.
+class _BrewPainter extends PartsPainter {
+  _BrewPainter(super.time) : super(design: const Size.square(100));
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    paintGlow(canvas, const Offset(50, 38), 30, _slime.withValues(alpha: 0.22 + 0.08 * math.sin(t * 2)));
+    // Bubbles: each swells for a while, then bursts into a ring.
+    const life = 1.7;
+    for (var i = 0; i < 5; i++) {
+      final age = (t / life + i / 5) % 1;
+      final k = (t / life + i / 5).floor() * 5 + i;
+      final c = Offset(32 + ((k * 37) % 36).toDouble(), 42 + ((k * 13) % 5) * 0.6 - 2);
+      if (age < 0.8) {
+        final r = 0.8 + 2.8 * age / 0.8;
+        canvas
+          ..drawCircle(c, r, Paint()..color = const Color(0xFFB6EE84))
+          ..drawCircle(
+            c,
+            r,
+            Paint()
+              ..color = const Color(0xFF4E8F2A)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.5,
+          )
+          ..drawCircle(c - Offset(r * 0.35, r * 0.35), r * 0.3, Paint()..color = Colors.white.withValues(alpha: 0.7));
+      } else {
+        final p = (age - 0.8) / 0.2;
+        canvas.drawCircle(
+          c,
+          3.6 + 2.5 * p,
+          Paint()
+            ..color = const Color(0xFFD2F7A6).withValues(alpha: 1 - p)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.7,
+        );
+      }
+    }
+    // Steam, rising and spreading as it fades.
+    const rise = 3.4;
+    for (var i = 0; i < 4; i++) {
+      final p = (t / rise + i / 4) % 1;
+      final o = Offset(41 + i * 6 + 5 * math.sin(t * 1.3 + i * 1.7) * p, 38 - 36 * p);
+      paintGlow(canvas, o, 4 + 8 * p, const Color(0xFFD6F7B8).withValues(alpha: 0.4 * math.sin(math.pi * p)));
+    }
+  }
+}
+
 /// A tombstone: grey stone edged in the line's colour, or in that colour
 /// when selected; a cross carved on it.
 class _TombstonePainter extends CustomPainter {
@@ -507,8 +779,8 @@ class _TombstonePainter extends CustomPainter {
     final w = s * 0.74, h = s * 0.92;
     final rect = Rect.fromCenter(center: size.center(Offset.zero), width: w, height: h);
     final stone = RRect.fromRectAndCorners(rect, topLeft: Radius.circular(w / 2), topRight: Radius.circular(w / 2), bottomLeft: const Radius.circular(1), bottomRight: const Radius.circular(1));
+    paintHalo(canvas, Path()..addRRect(stone.inflate(1)), tint.withValues(alpha: 0.55), spread: 4);
     canvas
-      ..drawRRect(stone.inflate(1), glow(tint.withValues(alpha: 0.55), 3))
       ..drawRRect(stone, Paint()..color = selected ? tint : const Color(0xFFBDB5CA))
       ..drawRRect(
         stone,

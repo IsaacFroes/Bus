@@ -12,6 +12,7 @@ import '../map/city_map.dart';
 import '../map/city_tiles.dart' show tileSize;
 import '../map/map_style.dart';
 import '../widgets/line_badge.dart';
+import 'ambient.dart';
 import 'app_look.dart';
 import 'glyph.dart';
 import 'glyphs.dart' as glyphs;
@@ -55,11 +56,19 @@ class WesternLook extends AppLook {
   Size busSize({required bool heading}) => _WagonPainter.design * 0.85;
 
   @override
+  bool get animated => true;
+
+  /// The wheels turn and the horse trots.
+  @override
   Widget bus(BuildContext context, String lineRef, double? bearing) {
     // Facing the way it goes on screen (the map may be turned); east when
     // unknown.
     final heading = (bearing ?? 90) * math.pi / 180 + MapCamera.of(context).rotationRad;
-    return CustomPaint(painter: _WagonPainter(lineRef, facingRight: math.sin(heading) >= 0));
+    final right = math.sin(heading) >= 0;
+    return MovingParts(
+      still: _WagonPainter(lineRef, facingRight: right),
+      over: (time) => _TrotPainter(time, facingRight: right, phase: Ambient.phase(lineRef)),
+    );
   }
 
   /// A town's ring on an old map.
@@ -69,11 +78,17 @@ class WesternLook extends AppLook {
         painter: _StopPainter(color: color, selected: selected),
       );
 
-  /// A sheriff's star; rust-coloured for a picked spot.
+  /// A sheriff's star, gleaming; rust-coloured for a picked spot.
   @override
-  Widget user(BuildContext context, {required bool manual}) => CustomPaint(
-        size: const Size.square(30),
-        painter: _GlyphPainter(glyphs.star, fill: manual ? _rust : _gold),
+  Widget user(BuildContext context, {required bool manual}) => AmbientMotion(
+        transform: (t) {
+          final k = 1 + 0.05 * math.sin(t * 2);
+          return Matrix4.diagonal3Values(k, k, 1);
+        },
+        child: CustomPaint(
+          size: const Size.square(30),
+          painter: _GlyphPainter(glyphs.star, fill: manual ? _rust : _gold),
+        ),
       );
 
   @override
@@ -82,20 +97,85 @@ class WesternLook extends AppLook {
         child: CustomPaint(size: const Size.square(30), painter: _CompassPainter(locked: locked)),
       );
 
-  /// Darker, aged edges.
+  /// A wind pump, its wheel turning in the gusts, filling a trough.
   @override
-  Widget? mapOverlay(BuildContext context) => const IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              radius: 0.95,
-              colors: [Color(0x003A2715), Color(0x003A2715), Color(0x4D3A2715)],
-              stops: [0, 0.62, 1],
+  Widget? plazaMayor(BuildContext context) => const MovingParts(still: _PumpPainter(), over: _WindWheelPainter.new);
+
+  /// Darker, aged edges; now and then a tumbleweed rolling by.
+  @override
+  Widget? mapOverlay(BuildContext context) => const Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  radius: 0.95,
+                  colors: [Color(0x003A2715), Color(0x003A2715), Color(0x4D3A2715)],
+                  stops: [0, 0.62, 1],
+                ),
+              ),
+              child: SizedBox.expand(),
             ),
           ),
-          child: SizedBox.expand(),
-        ),
+          AmbientPaint(_TumbleweedPainter.new),
+        ],
       );
+}
+
+/// A tumbleweed bouncing across the lower screen on the wind, for eight
+/// seconds of every thirty.
+class _TumbleweedPainter extends CustomPainter {
+  _TumbleweedPainter(this.time) : super(repaint: time);
+
+  final ValueListenable<double> time;
+
+  static const _r = 10.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const every = 30.0, crossing = 8.0;
+    final t = time.value;
+    final n = ((t + every - 12) / every).floor();
+    final into = (t + every - 12) % every;
+    if (into > crossing) return;
+    final x = -2 * _r + (size.width + 4 * _r) * into / crossing;
+    final ground = size.height * (0.62 + 0.25 * ((n * 0.618) % 1));
+    // Bounding along, higher at first.
+    final hop = (14 - 8 * into / crossing) * math.sin(into * 3.2).abs();
+    final c = Offset(x, ground - _r - hop);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(x, ground), width: 2 * _r * (1 - hop / 40), height: 3),
+      Paint()..color = _ink.withValues(alpha: 0.18),
+    );
+    final twig = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..save()
+      ..translate(c.dx, c.dy)
+      // Rolling: turned as far as it has gone.
+      ..rotate((x + 2 * _r) / _r);
+    // A tangle of curling twigs, a few poking out.
+    final rnd = math.Random(3);
+    for (var i = 0; i < 12; i++) {
+      final r = _r * (0.3 + 0.4 * rnd.nextDouble());
+      final a = rnd.nextDouble() * 2 * math.pi;
+      final o = Offset(math.cos(a), math.sin(a)) * (_r - r) * rnd.nextDouble();
+      twig.color = (i.isEven ? _wood : _ink).withValues(alpha: 0.75);
+      canvas.drawArc(Rect.fromCircle(center: o, radius: r), rnd.nextDouble() * 2 * math.pi, 1.5 + rnd.nextDouble() * 2.5, false, twig);
+    }
+    for (var i = 0; i < 7; i++) {
+      final a = i * 2 * math.pi / 7 + rnd.nextDouble();
+      final d = Offset(math.cos(a), math.sin(a));
+      canvas.drawLine(d * (_r * 0.75), d * (_r * (1.05 + 0.2 * rnd.nextDouble())), twig..color = _wood.withValues(alpha: 0.75));
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_TumbleweedPainter old) => old.time != time;
 }
 
 // ---------------------------------------------------------------------------
@@ -459,8 +539,8 @@ Uint8List _paperPixels(int side) {
 // ---------------------------------------------------------------------------
 // Markers.
 
-/// A covered wagon pulled by a horse: the canvas in the line's colour with
-/// its number, facing the way it goes.
+/// A covered wagon: the canvas in the line's colour with its number,
+/// facing the way it goes. Its wheels and horse are [_TrotPainter]'s.
 class _WagonPainter extends CustomPainter {
   _WagonPainter(this.lineRef, {required this.facingRight});
 
@@ -517,13 +597,7 @@ class _WagonPainter extends CustomPainter {
     canvas
       ..drawRect(bed, Paint()..color = _wood)
       ..drawRect(bed, line);
-    for (final cx in [43.0, w - 9]) {
-      _wheel(canvas, Offset(cx, h - r - 1.5), r);
-    }
-
-    // The horse in front, its hooves on the ground.
-    const horseHeight = 27.0;
-    glyphs.horse.paint(canvas, Offset(0, h - horseHeight - 2), horseHeight, fill: _paper, line: _ink);
+    // The wheels and the horse are [_TrotPainter]'s.
     canvas.restore();
 
     // The line number on the canvas, never mirrored.
@@ -546,7 +620,8 @@ class _WagonPainter extends CustomPainter {
       ..restore();
   }
 
-  static void _wheel(Canvas canvas, Offset c, double r) {
+  /// A wheel turned [turn] radians.
+  static void _wheel(Canvas canvas, Offset c, double r, double turn) {
     final rim = Paint()
       ..color = _ink
       ..style = PaintingStyle.stroke
@@ -558,7 +633,7 @@ class _WagonPainter extends CustomPainter {
       ..color = _ink
       ..strokeWidth = 0.9;
     for (var k = 0; k < 6; k++) {
-      final a = k * math.pi / 3;
+      final a = turn + k * math.pi / 3;
       canvas.drawLine(c, c + Offset(math.cos(a), math.sin(a)) * r, spoke);
     }
     canvas.drawCircle(c, 1.4, Paint()..color = _ink);
@@ -566,6 +641,127 @@ class _WagonPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WagonPainter old) => old.lineRef != lineRef || old.facingRight != facingRight;
+}
+
+/// A wagon's wheels turning and its horse trotting.
+class _TrotPainter extends PartsPainter {
+  _TrotPainter(super.time, {required super.facingRight, required super.phase}) : super(design: _WagonPainter.design);
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    final h = design.height;
+    const r = 6.2;
+    // Rolling forwards: anticlockwise, facing left.
+    for (final cx in [43.0, design.width - 9]) {
+      _WagonPainter._wheel(canvas, Offset(cx, h - r - 1.5), r, -t * 1.6);
+    }
+    // The horse in front, hooves on the ground between strides.
+    const horseHeight = 27.0;
+    final stride = 1.3 * math.sin(t * 5).abs();
+    glyphs.horse.paint(canvas, Offset(0, h - horseHeight - 2 - stride), horseHeight, fill: _paper, line: _ink);
+  }
+}
+
+/// The wind pump in Plaza Mayor, 100 units square: a braced wooden tower
+/// with a tail vane, piping water to a trough. Its wheel is
+/// [_WindWheelPainter]'s.
+class _PumpPainter extends CustomPainter {
+  const _PumpPainter();
+
+  /// Where the wheel turns, and how big it is.
+  static const hub = Offset(50, 26);
+  static const radius = 22.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..scale(size.width / 100, size.height / 100)
+      ..drawOval(Rect.fromCenter(center: const Offset(56, 94), width: 76, height: 7), Paint()..color = _ink.withValues(alpha: 0.18));
+    final line = Paint()
+      ..color = _ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    // The tail: a boom out the back and a vane on it.
+    canvas
+      ..drawLine(hub, const Offset(80, 22), line)
+      ..drawPath(Path()..addPolygon(const [Offset(74, 14), Offset(93, 10), Offset(93, 32), Offset(74, 28)], true), Paint()..color = _rust)
+      ..drawPath(Path()..addPolygon(const [Offset(74, 14), Offset(93, 10), Offset(93, 32), Offset(74, 28)], true), line);
+    // The tower: two legs, braced.
+    double left(double y) => 36 + (y - 94) / (36 - 94) * 10;
+    double right(double y) => 100 - left(y);
+    // Pale between the beams, so whatever's behind doesn't fill them in.
+    canvas
+      ..drawPath(
+        Path()..addPolygon(const [Offset(36, 94), Offset(46, 36), Offset(54, 36), Offset(64, 94)], true),
+        Paint()..color = _paper.withValues(alpha: 0.7),
+      )
+      ..drawLine(const Offset(36, 94), const Offset(46, 36), line..strokeWidth = 2.2)
+      ..drawLine(const Offset(64, 94), const Offset(54, 36), line);
+    line.strokeWidth = 1.1;
+    const bars = [92.0, 76.0, 61.0, 48.0, 38.0];
+    for (var i = 0; i < bars.length; i++) {
+      final y = bars[i];
+      canvas.drawLine(Offset(left(y), y), Offset(right(y), y), line);
+      if (i > 0) {
+        final below = bars[i - 1];
+        canvas
+          ..drawLine(Offset(left(below), below), Offset(right(y), y), line)
+          ..drawLine(Offset(right(below), below), Offset(left(y), y), line);
+      }
+    }
+    // The platform, the pump rod and the pipe to the trough.
+    canvas
+      ..drawRect(const Rect.fromLTRB(41, 33, 59, 37), Paint()..color = _wood)
+      ..drawRect(const Rect.fromLTRB(41, 33, 59, 37), line..strokeWidth = 1.2)
+      ..drawLine(const Offset(50, 37), const Offset(50, 90), line)
+      ..drawLine(const Offset(50, 89), const Offset(70, 89), line..strokeWidth = 1.8);
+    // The trough, brimming.
+    const trough = Rect.fromLTRB(68, 84, 93, 95);
+    canvas
+      ..drawRect(trough, Paint()..color = _wood)
+      ..drawLine(const Offset(70, 86.5), const Offset(91, 86.5), Paint()
+        ..color = const Color(0xFF5B8FA8)
+        ..strokeWidth = 2.4)
+      ..drawRect(trough, line..strokeWidth = 1.4)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_PumpPainter old) => false;
+}
+
+/// The wind pump's wheel ([_PumpPainter]) turning, faster in the gusts.
+class _WindWheelPainter extends PartsPainter {
+  _WindWheelPainter(super.time) : super(design: const Size.square(100));
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    const hub = _PumpPainter.hub, r = _PumpPainter.radius, inner = 7.0;
+    final turn = 1.1 * t + 1.2 * math.sin(t * 0.4);
+    final line = Paint()
+      ..color = _ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9
+      ..strokeJoin = StrokeJoin.round;
+    final blade = Paint()..color = _paper;
+    const blades = 12;
+    for (var i = 0; i < blades; i++) {
+      final a = turn + i * 2 * math.pi / blades;
+      Offset at(double angle, double radius) => hub + Offset(math.cos(angle), math.sin(angle)) * radius;
+      final path = Path()
+        ..addPolygon([at(a - 0.08, inner), at(a - 0.15, r), at(a + 0.15, r), at(a + 0.08, inner)], true);
+      canvas
+        ..drawPath(path, blade)
+        ..drawPath(path, line);
+    }
+    canvas
+      ..drawCircle(hub, r, line..strokeWidth = 1.3)
+      ..drawCircle(hub, inner, line)
+      ..drawCircle(hub, 2.6, Paint()..color = _ink);
+  }
 }
 
 /// A ring with a dot, in ink, or filled with the line's colour when selected.

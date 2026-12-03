@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -7,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../map/city_map.dart';
 import '../map/map_style.dart';
 import '../widgets/line_badge.dart';
+import 'ambient.dart';
 import 'app_look.dart';
 import 'kit.dart';
 import 'pixel_decor.dart';
@@ -48,9 +50,25 @@ class PixelLook extends AppLook {
   Size busSize({required bool heading}) => Size(_bus.width * _cell, _bus.height * _cell);
 
   @override
+  bool get animated => true;
+
+  /// The engine idling: the body bobbing a cell on its wheels now and then.
+  @override
   Widget bus(BuildContext context, String lineRef, double? bearing) {
     final heading = screenHeading(bearing ?? 90, MapCamera.of(context).rotationRad);
-    return CustomPaint(painter: _BusPainter(lineRef, facingRight: math.sin(heading) >= 0));
+    final right = math.sin(heading) >= 0;
+    final phase = Ambient.phase(lineRef);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        CustomPaint(painter: _BusPainter(lineRef, facingRight: right, wheels: true)),
+        AmbientMotion(
+          // Four steps of a fifth of a second, one of them up.
+          transform: (t) => Matrix4.translationValues(0, ((t + phase) * 5).floor() % 4 == 2 ? -_cell : 0, 0),
+          child: CustomPaint(painter: _BusPainter(lineRef, facingRight: right, wheels: false)),
+        ),
+      ],
+    );
   }
 
   @override
@@ -63,11 +81,27 @@ class PixelLook extends AppLook {
         }),
       );
 
+  /// A heart, beating.
   @override
-  Widget user(BuildContext context, {required bool manual}) => CustomPaint(
-        size: Size(_heart.width * _cell, _heart.height * _cell),
-        painter: _SpritePainter(_heart, {'K': _navy, 'R': manual ? _yellow : _red, 'w': _white}),
+  Widget user(BuildContext context, {required bool manual}) => AmbientMotion(
+        transform: (t) {
+          // Lub-dub, then a rest, in steps.
+          final k = switch ((t * 6).floor() % 9) { 1 => 1.15, 3 => 1.1, _ => 1.0 };
+          return Matrix4.diagonal3Values(k, k, 1);
+        },
+        child: CustomPaint(
+          size: Size(_heart.width * _cell, _heart.height * _cell),
+          painter: _SpritePainter(_heart, {'K': _navy, 'R': manual ? _yellow : _red, 'w': _white}),
+        ),
       );
+
+  /// A treasure chest that rattles, springs open and shows off a coin.
+  @override
+  Widget? plazaMayor(BuildContext context) => const AmbientPaint(_ChestPainter.new);
+
+  /// Clouds drifting over the world map.
+  @override
+  Widget? mapOverlay(BuildContext context) => const AmbientPaint(_CloudsPainter.new);
 
   @override
   Widget compass(BuildContext context, {required double rotation, required bool locked}) => Transform.rotate(
@@ -389,6 +423,161 @@ const _arrow = Sprite([
   '...KKKKK...',
 ]);
 
+/// A treasure chest, shut: outline [K], wood [W] shaded [w], gold bands
+/// [G] and a lock with a keyhole [g].
+const _chest = Sprite([
+  '..KKKKKKKKKKKK..',
+  '.KWWWWWWWWWWWWK.',
+  'KWGWWWWWWWWWWGWK',
+  'KwGwwwwwwwwwwGwK',
+  'KKKKKKKGGKKKKKKK',
+  'KWGWWWKGGKWWWGWK',
+  'KWGWWWKgGKWWWGWK',
+  'KwGwwwwKKwwwwGwK',
+  'KWGWWWWWWWWWWGWK',
+  'KwGwwwwwwwwwwGwK',
+  'KGGGGGGGGGGGGGGK',
+  '.KKKKKKKKKKKKKK.',
+]);
+
+/// The chest open, two rows taller: its lid tipped back, gold heaped
+/// inside [D, G, Y].
+const _chestOpen = Sprite([
+  '...KKKKKKKKKK...',
+  '..KwwwwwwwwwwK..',
+  '.KwwwwwwwwwwwwK.',
+  'KKKKKKKKKKKKKKKK',
+  'KDDDDDDDDDDDDDDK',
+  'KDGYGDDGYGDDGGDK',
+  'KKKKKKKGGKKKKKKK',
+  'KWGWWWKGGKWWWGWK',
+  'KWGWWWKgGKWWWGWK',
+  'KwGwwwwKKwwwwGwK',
+  'KWGWWWWWWWWWWGWK',
+  'KwGwwwwwwwwwwGwK',
+  'KGGGGGGGGGGGGGGK',
+  '.KKKKKKKKKKKKKK.',
+]);
+
+/// A coin spinning: face on, turning, edge on.
+const _coins = [
+  Sprite(['.KKK.', 'KYGGK', 'KGGgK', 'KGggK', '.KKK.']),
+  Sprite(['.K.', 'KGK', 'KGK', 'KgK', '.K.']),
+  Sprite(['K', 'G', 'G', 'g', 'K']),
+  Sprite(['.K.', 'KGK', 'KGK', 'KgK', '.K.']),
+];
+
+const _sparkle = Sprite(['.Y.', 'YWY', '.Y.']);
+
+/// The treasure chest in Plaza Mayor, 100 units square. Every 8 seconds:
+/// it rattles, springs open, a coin pops out and hangs spinning among
+/// sparkles, then drops back in and the lid shuts. A whole cell at a time.
+class _ChestPainter extends PartsPainter {
+  _ChestPainter(super.time) : super(design: const Size.square(100));
+
+  static const _cell = 4.4;
+
+  /// Where the chest's top-left cell is.
+  static const _origin = Offset(50 - 8 * _cell, 41);
+
+  static const _palette = {
+    'K': _navy,
+    'W': Color(0xFFC0703A),
+    'w': Color(0xFF8A4A22),
+    'G': _yellow,
+    'g': Color(0xFFC98A1A),
+    'D': Color(0xFF3A2416),
+    'Y': Color(0xFFFFF3B0),
+  };
+
+  static const _sparkles = [(-3.0, -8.0), (16.0, -5.0), (1.0, -12.0), (13.0, -11.0)];
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    Offset at(double col, double row) => _origin + Offset(col * _cell, row * _cell);
+    canvas.drawRect(Rect.fromPoints(at(1, 12), at(15, 13)), Paint()..color = const Color(0x401B1F3B));
+    final into = t % 8;
+    final open = into >= 4 && into < 7;
+    if (!open) {
+      // Rattling, side to side, before it opens.
+      final shake = into >= 3 && into < 3.6 ? ((into * 10).floor().isEven ? -0.5 : 0.5) : 0.0;
+      _chest.paint(canvas, at(shake, 0), _cell, _palette);
+      return;
+    }
+    // Light streaming up out of it from behind the lid, fading in steps.
+    for (final col in const [3.0, 7.0, 11.0]) {
+      for (var k = 0; k < 3; k++) {
+        canvas.drawRect(
+          Rect.fromPoints(at(col, -1.0 - 3 * k), at(col + 2, 2.0 - 3 * k)),
+          Paint()..color = _yellow.withValues(alpha: 0.42 - 0.12 * k),
+        );
+      }
+    }
+    _chestOpen.paint(canvas, at(0, -2), _cell, _palette);
+    // The coin: up out of the chest, hanging there bobbing, back down.
+    final since = into - 4;
+    final double row;
+    if (since < 0.4) {
+      row = 3 - (since / 0.4 * 11).floor().toDouble();
+    } else if (since > 2.6) {
+      row = -8 + ((since - 2.6) / 0.4 * 11).floor().toDouble();
+    } else {
+      row = -8 - ((since * 3).floor() % 2).toDouble();
+    }
+    final coin = _coins[(since / 0.12).floor() % _coins.length];
+    canvas
+      ..save()
+      ..clipRect(Rect.fromLTRB(0, 0, 100, at(0, 3).dy));
+    coin.paint(canvas, at(8 - coin.width / 2, row), _cell, _palette);
+    canvas.restore();
+    // Sparkles blinking round it while it hangs there.
+    if (since > 0.4 && since < 2.6) {
+      for (final (i, (col, r)) in _sparkles.indexed) {
+        if (((since * 4).floor() + i) % 3 == 0) continue;
+        _sparkle.paint(canvas, at(col, r), _cell, const {'Y': _yellow, 'W': _white});
+      }
+    }
+  }
+}
+
+const _cloud = Sprite([
+  '.....WWWW.......',
+  '...WWWWWWWW.WW..',
+  '.WWWWWWWWWWWWWW.',
+  'WWWWWWWWWWWWWWWW',
+  '.WWWWWWWWWWWWW..',
+]);
+
+/// A few pixel clouds drifting across the screen, moving a whole cell at a
+/// time.
+class _CloudsPainter extends CustomPainter {
+  _CloudsPainter(this.time) : super(repaint: time);
+
+  final ValueListenable<double> time;
+
+  static const _block = 4.0;
+
+  // Each cloud: where it starts across and down (fractions of the screen)
+  // and its speed in pixels a second.
+  static const _clouds = [(0.1, 0.18, 6.0), (0.6, 0.5, 4.5), (0.3, 0.8, 7.5)];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = time.value;
+    final width = _cloud.width * _block;
+    for (final (x0, y0, speed) in _clouds) {
+      final span = size.width + width;
+      final x = (x0 * span + t * speed) % span - width;
+      final at = Offset((x / _block).floorToDouble() * _block, (size.height * y0 / _block).floorToDouble() * _block);
+      _cloud.paint(canvas, at + const Offset(0, _block), _block, const {'W': Color(0x2A1B1F3B)});
+      _cloud.paint(canvas, at, _block, const {'W': Color(0x55F4F4F4)});
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CloudsPainter old) => old.time != time;
+}
+
 /// [sprite] scaled to fit, centred.
 class _SpritePainter extends CustomPainter {
   _SpritePainter(this.sprite, this.palette);
@@ -411,16 +600,22 @@ class _SpritePainter extends CustomPainter {
 }
 
 /// The pixel bus in the line's colour with its number, facing the way it
-/// goes.
+/// goes: its body, or only its [wheels].
 class _BusPainter extends CustomPainter {
-  _BusPainter(this.lineRef, {required this.facingRight});
+  _BusPainter(this.lineRef, {required this.facingRight, required this.wheels});
 
   final String lineRef;
-  final bool facingRight;
+  final bool facingRight, wheels;
+
+  static const _wheelColours = {'T': Color(0xFF2A2A2A), 'H': Color(0xFFA0A0A0)};
 
   @override
   void paint(Canvas canvas, Size size) {
     final cell = size.width / _bus.width;
+    if (wheels) {
+      _bus.paint(canvas, Offset.zero, cell, _wheelColours, mirror: facingRight);
+      return;
+    }
     final color = LineColors.of(lineRef);
     _bus.paint(
       canvas,
@@ -434,8 +629,6 @@ class _BusPainter extends CustomPainter {
         'w': const Color(0xFFE8F6FF),
         'Y': const Color(0xFFFFE066),
         'R': const Color(0xFFFF4D4D),
-        'T': const Color(0xFF2A2A2A),
-        'H': const Color(0xFFA0A0A0),
       },
       mirror: facingRight,
     );
@@ -450,5 +643,5 @@ class _BusPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BusPainter old) => old.lineRef != lineRef || old.facingRight != facingRight;
+  bool shouldRepaint(_BusPainter old) => old.lineRef != lineRef || old.facingRight != facingRight || old.wheels != wheels;
 }

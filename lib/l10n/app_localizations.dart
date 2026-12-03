@@ -1413,6 +1413,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A haunted town under the moon, with buses as pumpkin coaches'**
   String get lookHalloweenSub;
+
+  /// No description provided for @animationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Animations'**
+  String get animationsTitle;
+
+  /// No description provided for @animationsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Snow, falling leaves and other movement on the maps. Turning them off saves battery'**
+  String get animationsSub;
 }
 
 class _AppLocalizationsDelegate

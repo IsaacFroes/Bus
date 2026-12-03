@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
@@ -10,7 +11,9 @@ import '../map/city_map.dart';
 import '../map/city_tiles.dart' show tileSize;
 import '../map/map_style.dart';
 import '../widgets/line_badge.dart';
+import 'ambient.dart';
 import 'app_look.dart';
+import 'glyphs.dart' as glyphs;
 import 'kit.dart';
 
 const _void = Color(0xFF060914);
@@ -51,13 +54,18 @@ class SpaceLook extends AppLook {
   Size busSize({required bool heading}) => const Size.square(50);
 
   @override
-  Widget bus(BuildContext context, String lineRef, double? bearing) => CustomPaint(
-        painter: _RocketPainter(
-          lineRef,
-          // Straight up when the heading isn't known.
-          heading: bearing == null ? 0 : screenHeading(bearing, MapCamera.of(context).rotationRad),
-        ),
-      );
+  bool get animated => true;
+
+  /// The exhaust flickers.
+  @override
+  Widget bus(BuildContext context, String lineRef, double? bearing) {
+    // Straight up when the heading isn't known.
+    final heading = bearing == null ? 0.0 : screenHeading(bearing, MapCamera.of(context).rotationRad);
+    return MovingParts(
+      under: (time) => _ExhaustPainter(time, heading: heading, phase: Ambient.phase(lineRef)),
+      still: _RocketPainter(lineRef, heading: heading),
+    );
+  }
 
   @override
   Widget stop(BuildContext context, {Color? color, required bool selected, required double size}) => CustomPaint(
@@ -65,10 +73,14 @@ class SpaceLook extends AppLook {
         painter: _BeaconPainter(color: color, selected: selected),
       );
 
+  /// A planet, floating.
   @override
-  Widget user(BuildContext context, {required bool manual}) => CustomPaint(
-        size: const Size.square(34),
-        painter: _PlanetPainter(manual: manual),
+  Widget user(BuildContext context, {required bool manual}) => AmbientMotion(
+        transform: (t) => Matrix4.translationValues(0, -1.6 * math.sin(t * 0.9), 0)..rotateZ(0.06 * math.sin(t * 0.45)),
+        child: CustomPaint(
+          size: const Size.square(34),
+          painter: _PlanetPainter(manual: manual),
+        ),
       );
 
   @override
@@ -77,8 +89,73 @@ class SpaceLook extends AppLook {
         child: CustomPaint(size: const Size.square(30), painter: _DialPainter(locked: locked)),
       );
 
+  /// An astronaut drifting, as one is carved on the New Cathedral.
   @override
-  Widget? mapOverlay(BuildContext context) => vignette(const Color(0x8C000510), from: 0.55);
+  Widget? plazaMayor(BuildContext context) => const AmbientPaint(_AstronautPainter.new);
+
+  @override
+  Widget? mapOverlay(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          vignette(const Color(0x8C000510), from: 0.55),
+          const AmbientPaint(_SkyPainter.new),
+        ],
+      );
+}
+
+/// A few stars twinkling, and now and then a shooting star.
+class _SkyPainter extends CustomPainter {
+  _SkyPainter(this.time) : super(repaint: time);
+
+  final ValueListenable<double> time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = time.value;
+    final rnd = math.Random(11);
+    for (var i = 0; i < 9; i++) {
+      final at = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
+      final pace = 0.5 + rnd.nextDouble() * 0.6, start = rnd.nextDouble() * 2 * math.pi;
+      // Bright only for a moment now and then.
+      final on = math.pow(math.max(0.0, math.sin(t * pace + start)), 6).toDouble();
+      if (on < 0.02) continue;
+      final arm = 2 + 3.5 * on;
+      final ray = Paint()
+        ..color = _starlight.withValues(alpha: 0.85 * on)
+        ..strokeWidth = 0.8
+        ..strokeCap = StrokeCap.round;
+      paintGlow(canvas, at, 6, (i.isEven ? _cyan : _violet).withValues(alpha: 0.5 * on));
+      canvas
+        ..drawLine(at - Offset(arm, 0), at + Offset(arm, 0), ray)
+        ..drawLine(at - Offset(0, arm), at + Offset(0, arm), ray);
+    }
+
+    // A shooting star for a second of every twenty, from somewhere up and
+    // to the right, down to the left.
+    const every = 20.0, streak = 1.1;
+    final n = ((t + every - 7) / every).floor();
+    final into = (t + every - 7) % every;
+    if (into < streak) {
+      final f = into / streak;
+      final from = Offset(size.width * (0.45 + 0.5 * ((n * 0.618) % 1)), size.height * (0.1 + 0.35 * ((n * 0.382) % 1)));
+      const way = Offset(-0.83, 0.56);
+      final head = from + way * (220 * f);
+      final tail = head - way * (70 * math.sin(f * math.pi));
+      final fade = math.sin(f * math.pi);
+      canvas.drawLine(
+        tail,
+        head,
+        Paint()
+          ..shader = ui.Gradient.linear(tail, head, [_starlight.withValues(alpha: 0), _starlight.withValues(alpha: 0.9 * fade)])
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round,
+      );
+      paintGlow(canvas, head, 6, _cyan.withValues(alpha: 0.8 * fade));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SkyPainter old) => old.time != time;
 }
 
 // ---------------------------------------------------------------------------
@@ -318,8 +395,7 @@ class _StarDecor extends MapDecor {
 // Markers.
 
 /// A rocket in the line's colour, nose first along [heading] (radians
-/// clockwise from up), its exhaust glowing; the number in an upright
-/// porthole.
+/// clockwise from up); the number in an upright porthole.
 class _RocketPainter extends CustomPainter {
   _RocketPainter(this.lineRef, {required this.heading});
 
@@ -357,24 +433,9 @@ class _RocketPainter extends CustomPainter {
       ..lineTo(side * 13.5, 17)
       ..lineTo(side * 7, 12.5)
       ..close();
-    // Exhaust.
-    final flame = Path()
-      ..moveTo(-5, 13)
-      ..quadraticBezierTo(0, 30, 5, 13)
-      ..close();
-    canvas
-      ..drawPath(flame, glow(_amber.withValues(alpha: 0.8), 4))
-      ..drawPath(
-        flame,
-        Paint()
-          ..shader = ui.Gradient.linear(
-            const Offset(0, 13),
-            const Offset(0, 26),
-            [const Color(0xFFFFF4D6), _amber, _amber.withValues(alpha: 0)],
-            [0, 0.45, 1],
-          ),
-      )
-      ..drawPath(body, glow(color.withValues(alpha: 0.55), 5));
+    // The exhaust is [_ExhaustPainter]'s, under it. The glow is strokes,
+    // not a blur: there may be fifty rockets on the map.
+    paintHalo(canvas, body, color.withValues(alpha: 0.55), spread: 6);
     final finColor = Paint()..color = shade(color, -0.15);
     for (final side in [-1.0, 1.0]) {
       canvas
@@ -414,6 +475,99 @@ class _RocketPainter extends CustomPainter {
   bool shouldRepaint(_RocketPainter old) => old.lineRef != lineRef || old.heading != heading;
 }
 
+/// A rocket's exhaust, flickering; in [_RocketPainter]'s frame. A gradient
+/// glow, not a blur, as it's drawn every frame for every rocket.
+class _ExhaustPainter extends CustomPainter {
+  _ExhaustPainter(this.time, {required this.heading, required this.phase}) : super(repaint: time);
+
+  final ValueListenable<double> time;
+  final double heading, phase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = time.value + phase;
+    final c = size.center(Offset.zero);
+    final flicker = 0.5 + 0.3 * math.sin(t * 17) + 0.2 * math.sin(t * 29 + 1);
+    final length = 26 + 6 * flicker, width = 4.6 + 0.8 * flicker;
+    final flame = Path()
+      ..moveTo(-width, 13)
+      ..quadraticBezierTo(0, 2 * length - 13, width, 13)
+      ..close();
+    canvas
+      ..translate(c.dx, c.dy)
+      ..scale(size.shortestSide / 50)
+      ..rotate(heading)
+      // The glow round the flame, squeezed to its shape.
+      ..save()
+      ..translate(0, (13 + length) / 2)
+      ..scale(0.5, 1);
+    paintGlow(canvas, Offset.zero, (length - 13) / 2 + 7, _amber.withValues(alpha: 0.6 + 0.3 * flicker));
+    canvas
+      ..restore()
+      ..drawPath(
+        flame,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            const Offset(0, 13),
+            Offset(0, length),
+            [const Color(0xFFFFF4D6), _amber, _amber.withValues(alpha: 0)],
+            [0, 0.45, 1],
+          ),
+      );
+  }
+
+  @override
+  bool shouldRepaint(_ExhaustPainter old) => old.time != time || old.heading != heading || old.phase != phase;
+}
+
+/// An astronaut drifting in Plaza Mayor, 100 units square: bobbing and
+/// turning slowly, on a tether that sways, stars twinkling round.
+class _AstronautPainter extends PartsPainter {
+  _AstronautPainter(super.time) : super(design: const Size.square(100));
+
+  static const _twinkles = [(16.0, 22.0), (84.0, 30.0), (22.0, 78.0), (80.0, 72.0)];
+
+  @override
+  void paintParts(Canvas canvas, double t) {
+    final glyph = glyphs.astronaut;
+    final centre = Offset(50 + 3 * math.sin(t * 0.31), 44 + 4 * math.sin(t * 0.6));
+    final turn = 0.22 * math.sin(t * 0.35);
+    paintGlow(canvas, centre, 42, _violet.withValues(alpha: 0.28));
+    // The tether, trailing off from the suit's collar.
+    final collar = centre + Offset(-math.sin(turn), math.cos(turn)) * 27;
+    final wave = 6 * math.sin(t * 0.8);
+    canvas.drawPath(
+      Path()
+        ..moveTo(collar.dx, collar.dy)
+        ..cubicTo(collar.dx + 4 + wave, collar.dy + 14, 82 - wave, 76, 96, 98),
+      Paint()
+        ..shader = ui.Gradient.linear(collar, const Offset(96, 98), [_starlight.withValues(alpha: 0.7), _starlight.withValues(alpha: 0)])
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+    for (final (i, (x, y)) in _twinkles.indexed) {
+      final on = math.max(0.0, math.sin(t * (0.9 + 0.3 * i) + i * 1.9));
+      if (on == 0) continue;
+      final c = Offset(x, y);
+      paintGlow(canvas, c, 5, _starlight.withValues(alpha: 0.6 * on));
+      final ray = Paint()
+        ..color = _starlight.withValues(alpha: 0.8 * on)
+        ..strokeWidth = 0.6;
+      canvas
+        ..drawLine(c - Offset(4 * on, 0), c + Offset(4 * on, 0), ray)
+        ..drawLine(c - Offset(0, 4 * on), c + Offset(0, 4 * on), ray);
+    }
+    const height = 56.0;
+    final width = glyph.width * height / glyph.height;
+    canvas
+      ..save()
+      ..translate(centre.dx, centre.dy)
+      ..rotate(turn);
+    glyph.paint(canvas, Offset(-width / 2, -height / 2), height, fill: const Color(0xFFE9EEFF), line: _deep);
+    canvas.restore();
+  }
+}
+
 /// A beacon: a glowing ring with four ticks, filled when selected.
 class _BeaconPainter extends CustomPainter {
   _BeaconPainter({required this.color, required this.selected});
@@ -430,8 +584,8 @@ class _BeaconPainter extends CustomPainter {
       ..color = ring
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
+    paintGlow(canvas, c, r + 6, ring.withValues(alpha: 0.6), solid: (r - 1) / (r + 6));
     canvas
-      ..drawCircle(c, r + 1, glow(ring.withValues(alpha: 0.6), 3))
       ..drawCircle(c, r, Paint()..color = selected ? ring : _deep)
       ..drawCircle(c, r, stroke);
     final tick = Paint()

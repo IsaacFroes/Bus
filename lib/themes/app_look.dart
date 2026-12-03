@@ -50,6 +50,10 @@ abstract class AppLook {
   /// only brightness it has.
   Brightness? get brightness => null;
 
+  /// Whether its map moves (snow falling, markers bobbing...) while the
+  /// user allows animations.
+  bool get animated => false;
+
   ThemeData theme(Brightness brightness);
 
   /// Font for line numbers on badges, when the text font's digits don't
@@ -77,6 +81,12 @@ abstract class AppLook {
 
   /// Drawn over the map's base, under its markers (null: nothing).
   Widget? mapOverlay(BuildContext context) => null;
+
+  /// A surprise in Plaza Mayor, the city's heart (null: nothing): filling
+  /// the square box it's given (some 50 m on the ground), upright on the
+  /// screen, standing on a ground nine tenths of the way down it, which is
+  /// the middle of the plaza.
+  Widget? plazaMayor(BuildContext context) => null;
 
   /// [ThemeData] with this look attached, so widgets can find it.
   ThemeData withLook(ThemeData theme) => theme.copyWith(extensions: [...theme.extensions.values, LookTheme(this)]);

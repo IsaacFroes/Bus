@@ -815,4 +815,11 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get lookHalloweenSub =>
       'Uma cidade assombrada sob a lua, com carruagens de abóbora no lugar dos ônibus';
+
+  @override
+  String get animationsTitle => 'Animações';
+
+  @override
+  String get animationsSub =>
+      'Neve, folhas caindo e outros movimentos nos mapas. Desligá-las economiza bateria';
 }
