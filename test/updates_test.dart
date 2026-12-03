@@ -26,10 +26,17 @@ Map<String, Object> release(String tag, {bool apk = true}) => {
       ],
     };
 
-AppUpdates updatesFrom(int status, Object body, {String installed = '1.1.0'}) => AppUpdates(
+/// Updates checked against GitHub's API answering [status] and [body], and
+/// its website redirecting to [websiteTo] (when given; failing otherwise).
+AppUpdates updatesFrom(int status, Object body, {String installed = '1.1.0', String? websiteTo}) => AppUpdates(
       supported: true,
       installedVersion: () async => installed,
       client: MockClient((request) async {
+        if (request.url.host == 'github.com') {
+          expect(request.url.toString(), 'https://github.com/IsaacFroes/Bus/releases/latest');
+          if (websiteTo == null) return http.Response('', 500);
+          return http.Response('', 302, headers: {'location': websiteTo});
+        }
         expect(request.url.toString(), 'https://api.github.com/repos/IsaacFroes/Bus/releases/latest');
         return http.Response(jsonEncode(body), status);
       }),
@@ -55,6 +62,29 @@ void main() {
     expect(r.apkUrl, endsWith('/v1.2.0/app.apk'));
     expect(AppRelease.fromJson(release('v1.2.0', apk: false)), isNull);
     expect(AppRelease.fromJson(release('vlatest')), isNull);
+  });
+
+  test('when the API refuses (too many requests from one address), the website tells', () async {
+    final limited = {'message': 'API rate limit exceeded'};
+    final newer = updatesFrom(403, limited, websiteTo: 'https://github.com/IsaacFroes/Bus/releases/tag/v1.3.0');
+    await newer.check();
+    expect(newer.status, UpdateStatus.available);
+    expect(newer.latest!.version, '1.3.0');
+    expect(newer.latest!.apkUrl, 'https://github.com/IsaacFroes/Bus/releases/download/v1.3.0/BusesDeSalamanca-1.3.0.apk');
+    expect(newer.latest!.apkSize, 0);
+
+    final same = updatesFrom(403, limited, installed: '1.3.0', websiteTo: 'https://github.com/IsaacFroes/Bus/releases/tag/v1.3.0');
+    await same.check();
+    expect(same.status, UpdateStatus.upToDate);
+
+    // No releases: the website shows the (empty) list.
+    final none = updatesFrom(403, limited, websiteTo: 'https://github.com/IsaacFroes/Bus/releases');
+    await none.check();
+    expect((none.status, none.latest), (UpdateStatus.upToDate, null));
+
+    final down = updatesFrom(403, limited);
+    await down.check();
+    expect(down.status, UpdateStatus.checkFailed);
   });
 
   test('checking finds a newer version, or none', () async {

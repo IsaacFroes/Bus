@@ -324,7 +324,10 @@ On Windows, Developer Mode must be on (Flutter plugins need symlinks).
 New versions are published as GitHub releases of this repository, with the APK attached. At
 each start (unless turned off in Settings > Updates), the Android app asks GitHub's API for the
 latest release (`/repos/IsaacFroes/Bus/releases/latest`, no sign-in, so the repository must be
-public). If its tag (`v1.2.0`) is newer than the installed version, a strip above the tabs
+public). That API answers only 60 requests an hour from one address, and phones on mobile data
+often share theirs; when it refuses, the app asks the website instead
+(`github.com/IsaacFroes/Bus/releases/latest` redirects to the latest tag) and takes the APK by
+its usual name. If the tag (`v1.2.0`) is newer than the installed version, a strip above the tabs
 offers it: **Later** hides it for a day, **Update** installs it. Settings > Updates also has
 **Check now**.
 
@@ -365,8 +368,9 @@ favorites unless they export them first.
    (`1.2.0+3`). Android won't install a lower build number over a higher one.
 2. `flutter build apk`, then check the signature:
    `apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk`.
-3. On GitHub, draft a new release tagged `v1.2.0`, attach the APK (any name ending in `.apk`,
-   e.g. `BusesDeSalamanca-1.2.0.apk`) and publish it. Drafts and pre-releases aren't offered.
+3. On GitHub, draft a new release tagged `v1.2.0`, attach the APK named
+   `BusesDeSalamanca-1.2.0.apk` (the API takes any name ending in `.apk`, but the website
+   fallback expects this one) and publish it. Drafts and pre-releases aren't offered.
    The app takes the release GitHub labels **Latest**. Editing an older release can move that
    label back to it ("Set as the latest release"), so check it afterwards.
 

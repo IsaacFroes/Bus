@@ -34,6 +34,22 @@ class AppRelease {
       apkSize: (apk['size'] as num?)?.toInt() ?? 0,
     );
   }
+
+  /// The release tagged [tag] of [repo], its APK named as every release
+  /// names it; its size is learnt while downloading. Null if the tag isn't
+  /// a version.
+  static AppRelease? fromTag(String repo, String tag) {
+    final version = tag.startsWith('v') ? tag.substring(1) : tag;
+    if (_parts(version) == null) return null;
+    return AppRelease(
+      version: version,
+      apkUrl: 'https://github.com/$repo/releases/download/$tag/${apkName(version)}',
+      apkSize: 0,
+    );
+  }
+
+  /// What a release's APK is called: "BusesDeSalamanca-1.3.0.apk".
+  static String apkName(String version) => 'BusesDeSalamanca-$version.apk';
 }
 
 /// "1.10.0" as [1, 10, 0]; a build number ("+3") is left out.
@@ -103,13 +119,14 @@ class AppUpdates extends ChangeNotifier {
     notifyListeners();
     try {
       installed ??= await _installedVersion();
-      final response = await _client.get(
-        _feed.isEmpty ? Uri.https('api.github.com', '/repos/$repo/releases/latest') : Uri.parse(_feed),
-        headers: {'Accept': 'application/vnd.github+json'},
-      ).timeout(const Duration(seconds: 15));
-      // 404: nothing published yet.
-      if (response.statusCode != 200 && response.statusCode != 404) throw http.ClientException('${response.statusCode}');
-      latest = response.statusCode == 200 ? AppRelease.fromJson(jsonDecode(response.body) as Map<String, dynamic>) : null;
+      try {
+        latest = await _fromApi();
+      } catch (_) {
+        // GitHub's API answers few requests an hour from one address, and
+        // phones on mobile data share theirs: then ask its website.
+        if (_feed.isNotEmpty) rethrow;
+        latest = await _fromWebsite();
+      }
       final newer = latest != null && isNewerVersion(latest!.version, installed!);
       status = newer ? UpdateStatus.available : UpdateStatus.upToDate;
     } catch (_) {
@@ -117,6 +134,33 @@ class AppUpdates extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  /// The latest release, from GitHub's API; null if there's none.
+  Future<AppRelease?> _fromApi() async {
+    final response = await _client.get(
+      _feed.isEmpty ? Uri.https('api.github.com', '/repos/$repo/releases/latest') : Uri.parse(_feed),
+      headers: {'Accept': 'application/vnd.github+json'},
+    ).timeout(_timeout);
+    // 404: nothing published yet.
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) throw http.ClientException('${response.statusCode}');
+    return AppRelease.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  /// The latest release, from GitHub's website: its latest release page
+  /// redirects to the release's tag (or, with none, to the list).
+  Future<AppRelease?> _fromWebsite() async {
+    final request = http.Request('GET', Uri.https('github.com', '/$repo/releases/latest'))..followRedirects = false;
+    final response = await _client.send(request).timeout(_timeout);
+    await response.stream.drain<void>();
+    final location = response.headers['location'];
+    if (response.statusCode ~/ 100 != 3 || location == null) throw http.ClientException('${response.statusCode}');
+    final path = Uri.parse(location).pathSegments;
+    final tagged = path.length >= 2 && path[path.length - 2] == 'tag';
+    return tagged ? AppRelease.fromTag(repo, path.last) : null;
+  }
+
+  static const _timeout = Duration(seconds: 15);
 
   /// Downloads and installs [latest]. [t] gives the texts of the "was
   /// updated" notification.
