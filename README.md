@@ -91,6 +91,8 @@ saves battery.
   phone, and imports them back.
 - **Choose what you see.** Settings switches the language and can hide the timetable times.
   Maps stay north-up; the compass button lets you turn them.
+- **Tabs keep your place.** A stop or line opens inside its tab, with the tabs still along the
+  bottom, and is still there when you come back. Tap the tab again to go back to its start.
 - Lists refresh on their own; pull one down to refresh it now.
 
 ## Install it
@@ -415,8 +417,8 @@ main activity is resizeable and handles size changes itself, so it moves into a 
 restarting. Tested in a bubble on the Android 17 emulator: browsing, search with the keyboard,
 following a bus, and reopening from the notification all stay inside the bubble.
 
-A followed bus's notification opens its stop, but only pushes the page if that stop isn't
-already on top (`StopPage.isRouteFor`).
+A followed bus's notification opens its stop in the tab showing, but only pushes the page if that
+stop isn't already on top there (`StopPage.isRouteFor`).
 
 ### City line directions
 

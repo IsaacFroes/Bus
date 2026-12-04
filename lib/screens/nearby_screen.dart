@@ -75,10 +75,8 @@ class _NearbyScreenState extends State<NearbyScreen> with AutoRefresh {
   @override
   void didUpdateWidget(NearbyScreen old) {
     super.didUpdateWidget(old);
-    if (widget.active && !old.active) {
-      if (_origin == null) _locate();
-      refresh();
-    }
+    // Showing again, it refreshes as it comes into view (AutoRefresh).
+    if (widget.active && !old.active && _origin == null) _locate();
     syncAutoRefresh();
   }
 

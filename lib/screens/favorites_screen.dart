@@ -41,7 +41,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> with AutoRefresh {
   @override
   void didUpdateWidget(FavoritesScreen old) {
     super.didUpdateWidget(old);
-    if (widget.active && !old.active) refresh();
+    // Showing again, it refreshes as it comes into view (AutoRefresh).
     syncAutoRefresh();
   }
 

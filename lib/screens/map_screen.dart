@@ -42,7 +42,7 @@ class _MapScreenState extends State<MapScreen> with AutoRefresh {
   @override
   void didUpdateWidget(MapScreen old) {
     super.didUpdateWidget(old);
-    if (widget.active && !old.active) refresh();
+    // Showing again, it refreshes as it comes into view (AutoRefresh).
     syncAutoRefresh();
   }
 

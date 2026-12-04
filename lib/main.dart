@@ -19,10 +19,12 @@ Future<void> main() async {
   if (state.autoUpdate) state.checkForUpdates();
   runApp(SalamancaBusApp(state: state));
 
-  // A followed bus's notification opens its stop, unless it's already showing.
+  // A followed bus's notification opens its stop, unless it's already showing:
+  // in the tab showing, or over a dialog or sheet if one is open.
   void open(String stopRef) {
-    final navigator = _navigator.currentState;
-    if (navigator == null) return;
+    final root = _navigator.currentState;
+    if (root == null) return;
+    final navigator = root.canPop() ? root : HomeShell.tabNavigator ?? root;
     var showing = false;
     // Looks at the top route without popping anything.
     navigator.popUntil((route) {
