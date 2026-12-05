@@ -88,7 +88,7 @@ class ArrivalTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final delay = formatDelay(context.t, arrival.delay);
+    final delay = formatDelay(context.t, arrival.delay) ?? _usually(context.t, arrival);
     return ListTile(
       // A scheduled bus or one gone by has no position to show or vehicle
       // to follow.
@@ -118,6 +118,15 @@ class ArrivalTile extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// "usually 7 min early": a scheduled bus shown at the time it usually
+/// comes rather than its timetabled one (see ScheduleCorrections).
+String? _usually(AppLocalizations t, Arrival arrival) {
+  final aimed = arrival.aimed;
+  if (!arrival.scheduled || aimed == null) return null;
+  final m = arrival.expected.difference(aimed).inMinutes;
+  return m == 0 ? null : (m > 0 ? t.usuallyLate(m) : t.usuallyEarly(-m));
 }
 
 /// Arrivals at one stop grouped by line and destination.

@@ -91,6 +91,24 @@
       }
     }
   },
+  "usuallyEarly": "usually {minutes} min early",
+  "@usuallyEarly": {
+    "description": "A timetabled bus that, measured on weekdays, usually comes this much before its timetabled time (the time shown already includes it).",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "usuallyLate": "usually {minutes} min late",
+  "@usuallyLate": {
+    "description": "A timetabled bus that usually comes this much after its timetabled time (the time shown already includes it).",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "walk": "{minutes} min walk",
   "@walk": {
     "placeholders": {

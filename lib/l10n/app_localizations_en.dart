@@ -132,6 +132,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String usuallyEarly(int minutes) {
+    return 'usually $minutes min early';
+  }
+
+  @override
+  String usuallyLate(int minutes) {
+    return 'usually $minutes min late';
+  }
+
+  @override
   String walk(int minutes) {
     return '$minutes min walk';
   }

@@ -28,8 +28,9 @@ and Portuguese.
 - **Stops near you.** **Nearby** lists the closest stops, with their lines and the buses coming.
   Without location, tap anywhere on the map to see the stops around that spot.
 - **Each stop's next buses.** A stop's page lists every bus on its way. Grey ones come from the
-  official timetable, for buses the live data doesn't show yet. Pick a line to see its route and
-  all its buses.
+  official timetable, for buses the live data doesn't show yet. On weekdays they show when the
+  bus usually comes, which at some stops is several minutes off the timetable. Pick a line to see
+  its route and all its buses.
 - **Lines.** Every city line, with its route on a map, its stops in order and its buses. The
   metropolitan lines (Avanza to Santa Marta, 20 and 29, and Villamayor, 23/34, 26 and N34) have
   their published timetables, as there's no live data for them.
@@ -201,11 +202,34 @@ How it shows on a stop page and in Favorites:
 - **Settings:** the "Show timetable times" switch turns all of this off.
 
 **Real times vs the timetable.** At some stops the timetable is off from reality. For example,
-line 10 at stop 39 is timetabled at :08/:28/:48 but passes around :00/:20/:40.
-[tool/watch_buses.py](tool/watch_buses.py) records every bus's position every 20 seconds, as one
-request like the live map, into `tool/.cache/watch/`. That shows when buses really pass each
-stop. Start it with `tool/watch_start.cmd` and pause it with `tool/watch_stop.cmd`, e.g. before
-turning the PC off. Restarting appends to the same files and never runs two copies.
+line 10 at stop 39 is timetabled at :08/:28/:48, but on weekday mornings it passes some 7 minutes
+earlier: it leaves its first stop on time and gains time all the way, as the timetable allows too
+long between stops. Line 8 to Aldehuela runs about 7 minutes early along its whole route.
+
+So on weekdays with the full weekday service, scheduled buses show when they usually come, as
+"Scheduled · usually 7 min early". Trips are still told apart by their timetabled time, which is
+what live buses report. A live bus ahead running late still makes the ones behind it late too, now
+counted from when it usually comes. Saturdays, Sundays and holidays have other timetables that
+weren't measured, so they show the timetable as it is.
+
+- **Recording.** [tool/watch_buses.py](tool/watch_buses.py) records every bus's position every 20
+  seconds, as one request like the live map, into `tool/.cache/watch/`. Start it with
+  `tool/watch_start.cmd` and pause it with `tool/watch_stop.cmd`, e.g. before turning the PC off.
+  Restarting appends to the same files and never runs two copies. The corrections come from
+  Wednesday 2 to Friday 4 December 2026, 7:00 to midnight.
+- **Building.** [tool/build_corrections.py](tool/build_corrections.py) works out when each bus
+  passed each stop of its line (within 30 m; at a trip's first stop, when it left). It only counts
+  a pass for a direction when the bus also passed the stop before or after it in that direction.
+  It matches the passes to the timetabled calls in order, and keeps, per line, destination, stop
+  and hour, the median of how far off they were. That median is rounded down to whole minutes, as
+  missing a bus costs more than waiting a minute. The result is `assets/schedule_corrections.json`
+  (30 KB, 592 stops). The app goes in a straight line between hours, and uses the first and last
+  hour measured before 7:00 and after midnight.
+- **How much it helps.** `python tool/build_corrections.py --check` builds the corrections from two
+  of the days and measures them on the third. Buses were 3.1 to 3.3 minutes off the timetable on
+  average, and 2.6 to 2.8 off the corrected times. Buses gone over a minute before the time shown
+  went from 40-42% to 24-26%.
+- **When the timetable changes** much, record a few weekdays again and rerun the tool.
 
 **Source.** The timetable is the GTFS feed "Salamanca de Transportes" from Spain's National Access
 Point, [nap.transportes.gob.es](https://nap.transportes.gob.es). A free account is needed to

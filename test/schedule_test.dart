@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:salamanca_bus/l10n/app_localizations.dart';
 import 'package:salamanca_bus/models.dart';
 import 'package:salamanca_bus/schedule.dart';
+import 'package:salamanca_bus/widgets/arrivals.dart';
 
 /// A timetable with one line: stops a → b → c → a (a loop), trips leaving
 /// at 07:00 and 23:50 on 1 Dec, and at 00:05 on 2 Dec.
@@ -168,6 +171,127 @@ void main() {
     ]);
     expect(merged[1].delay, const Duration(minutes: 18));
     expect(merged[1].aimed, DateTime(2026, 12, 1, 16, 12));
+  });
+
+  group('corrections', () {
+    // Line 4 at "b": 6 min early at 7:00-8:00, unknown at 8:00, 2 early from 9:00.
+    final corrections = jsonEncode({
+      'lines': {
+        '4': {
+          'Gran Vía': {
+            'b': [7, -6, null, -2],
+          },
+        },
+      },
+    });
+
+    test('hold at the middle of their hour, in a straight line between', () {
+      final c = ScheduleCorrections.parse(corrections);
+      int at(int h, int m) => c.minutes('4', 'Gran Vía', 'b', h * 60 + m);
+      expect(at(5, 0), -6); // before the first hour: the first
+      expect(at(7, 30), -6);
+      expect(at(8, 30), -4); // halfway from 7:30 to 9:30
+      expect(at(9, 0), -3);
+      expect(at(23, 0), -2); // after the last: the last
+      expect(c.minutes('4', 'Gran Vía', 'c', 7 * 60), 0);
+      expect(c.minutes('4', 'Cementerio', 'b', 7 * 60), 0);
+    });
+
+    BusSchedule corrected(Map<String, int> days) => BusSchedule.parse(
+          jsonEncode({
+            'validFrom': '20261201',
+            'validTo': '20261205',
+            'patterns': [
+              {'l': '4', 'd': 'Gran Vía', 's': ['a', 'b', 'c'], 'o': [0, 5, 10]},
+            ],
+            'timetables': [
+              [0, 7 * 60, 0, 8 * 60, 0, 9 * 60],
+              [0, 7 * 60],
+            ],
+            'days': days,
+          }),
+          corrections: corrections,
+        );
+
+    test('move scheduled buses on full weekdays, keeping their timetabled time', () {
+      // Tuesday 1 Dec, with the full timetable.
+      final at = corrected({'20261201': 0}).at('b', DateTime(2026, 12, 1, 6), DateTime(2026, 12, 1, 10));
+      expect(at.map((a) => (a.expected.hour, a.expected.minute)), [(6, 59), (8, 0), (9, 2)]);
+      expect(at.map((a) => (a.aimed!.hour, a.aimed!.minute)), [(7, 5), (8, 5), (9, 5)]);
+      // The window is of when they usually come: 07:05 usually comes at 06:59.
+      expect(corrected({'20261201': 0}).at('b', DateTime(2026, 12, 1, 7), DateTime(2026, 12, 1, 7, 30)), isEmpty);
+      // Not on a Saturday (5 Dec), nor on a day with a shorter timetable, like
+      // a holiday (2 Dec here).
+      final saturday = corrected({'20261205': 0});
+      expect(saturday.at('b', DateTime(2026, 12, 5, 6), DateTime(2026, 12, 5, 8)).first.expected,
+          DateTime(2026, 12, 5, 7, 5));
+      final holiday = corrected({'20261201': 0, '20261202': 1});
+      expect(holiday.at('b', DateTime(2026, 12, 2, 6), DateTime(2026, 12, 2, 8)).single.expected,
+          DateTime(2026, 12, 2, 7, 5));
+    });
+
+    test('a live bus still replaces its trip, and lateness counts from when it usually comes', () {
+      // 06:59, 08:00 and 09:02, timetabled at 07:05, 08:05 and 09:05.
+      final scheduled = corrected({'20261201': 0}).at('b', DateTime(2026, 12, 1, 6), DateTime(2026, 12, 1, 10));
+      // The 07:05 trip live, due 07:03: 4 minutes later than it usually comes.
+      final bus = Arrival(
+        lineRef: '4',
+        lineName: '',
+        expected: DateTime(2026, 12, 1, 7, 3),
+        aimed: DateTime(2026, 12, 1, 7, 5),
+        vehicleId: '7',
+        directionName: 'Gran Via',
+      );
+      final merged = mergeSchedule([bus], scheduled, now: DateTime(2026, 12, 1, 6, 50));
+      expect(merged.map((a) => (a.expected.hour, a.expected.minute, a.scheduled)), [
+        (7, 3, false),
+        (8, 4, true), // usually 08:00, 4 minutes later
+        (9, 6, true),
+      ]);
+      // Against the timetable (08:05), like a live bus's.
+      expect(merged[1].delay, const Duration(minutes: -1));
+      expect(merged[1].aimed, DateTime(2026, 12, 1, 8, 5));
+    });
+
+    testWidgets('a scheduled bus that usually comes early says so', (tester) async {
+      final arrival = Arrival(
+        lineRef: '10',
+        lineName: '',
+        expected: DateTime(2026, 12, 4, 10, 1),
+        aimed: DateTime(2026, 12, 4, 10, 10),
+        vehicleId: '',
+        directionName: 'Puente Ladrillo',
+        scheduled: true,
+      );
+      for (final (locale, text) in [
+        ('en', 'Scheduled · usually 9 min early'),
+        ('es', 'Programado · suele pasar 9 min antes'),
+      ]) {
+        await tester.pumpWidget(MaterialApp(
+          locale: Locale(locale),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: ArrivalTile(arrival: arrival, now: DateTime(2026, 12, 4, 9, 50))),
+        ));
+        expect(find.text(text), findsOneWidget);
+        // At the time it usually comes.
+        expect(find.text('10:01'), findsOneWidget);
+      }
+    });
+  });
+
+  test('the bundled corrections: line 10 comes early at Pº. San Vicente 101 on weekday mornings', () {
+    final s = BusSchedule.parse(File('assets/schedule.json').readAsStringSync(),
+        corrections: File('assets/schedule_corrections.json').readAsStringSync());
+    List<Arrival> line10(DateTime from) => [
+          for (final a in s.at('39', from, from.add(const Duration(minutes: 30))))
+            if (a.lineRef == '10' && a.destination == 'Puente Ladrillo') a,
+        ];
+    // Friday 4 Dec: timetabled at 10:10, it passed at 10:01-10:02 all three days recorded.
+    final friday = line10(DateTime(2026, 12, 4, 9, 55)).firstWhere((a) => a.aimed == DateTime(2026, 12, 4, 10, 10));
+    expect(friday.expected.difference(friday.aimed!).inMinutes, inInclusiveRange(-10, -6));
+    // Saturday's timetable wasn't measured: as it is.
+    expect(line10(DateTime(2026, 12, 5, 9, 55)).every((a) => a.expected == a.aimed), isTrue);
   });
 
   test('the bundled timetable matches buses seen live on 1 Dec 2026', () {

@@ -9,9 +9,12 @@ import 'models.dart';
 /// aren't tracked yet (often ones about to start their trip), which the
 /// stops' own screens still show. Scheduled times fill those gaps.
 class BusSchedule {
-  BusSchedule._(this._patterns, this._timetables, this._days, this.validFrom, this.validTo);
+  BusSchedule._(this._patterns, this._timetables, this._days, this.validFrom, this.validTo, this._corrections)
+      : _fullDay = _fullTimetables(_timetables);
 
-  factory BusSchedule.parse(String source) {
+  /// [corrections]: how early or late the buses really run, from
+  /// assets/schedule_corrections.json ([ScheduleCorrections]).
+  factory BusSchedule.parse(String source, {String? corrections}) {
     final j = jsonDecode(source) as Map<String, dynamic>;
     return BusSchedule._(
       [for (final p in j['patterns'] as List) _Pattern.fromJson(p as Map<String, dynamic>)],
@@ -21,6 +24,7 @@ class BusSchedule {
       {for (final e in (j['days'] as Map<String, dynamic>).entries) e.key: e.value as int},
       _parseDay('${j['validFrom']}'),
       _parseDay('${j['validTo']}'),
+      corrections == null ? null : ScheduleCorrections.parse(corrections),
     );
   }
 
@@ -35,29 +39,50 @@ class BusSchedule {
   /// First and last day the timetable covers (each file covers about a month).
   final DateTime validFrom, validTo;
 
+  final ScheduleCorrections? _corrections;
+
+  /// Which of [_timetables] are a full day's service, like the weekdays
+  /// the corrections were measured on: not the shorter Saturday, Sunday,
+  /// holiday or Christmas Eve ones.
+  final List<bool> _fullDay;
+
+  static List<bool> _fullTimetables(List<List<int>> timetables) {
+    final most = timetables.fold(0, (m, t) => t.length > m ? t.length : m);
+    return [for (final t in timetables) t.length >= most * 0.9];
+  }
+
   bool covers(DateTime day) => _days.containsKey(_dayKey(day));
 
   /// Buses timetabled to call at [stopRef] from [from] to [to], soonest
   /// first; not where a trip ends, since nobody boards there.
+  ///
+  /// [Arrival.aimed] is the timetabled time, which identifies the trip;
+  /// [Arrival.expected] is when it usually comes, on weekdays with the
+  /// corrections ([ScheduleCorrections]), and the window is of those.
   List<Arrival> at(String stopRef, DateTime from, DateTime to) {
     final out = <Arrival>[];
-    // The window may run past midnight into the next service day.
-    for (var day = DateTime(from.year, from.month, from.day);
+    // The window may run past midnight into the next service day, and a
+    // correction may move a call into it from the day before.
+    for (var day = DateTime(from.year, from.month, from.day - 1);
         !day.isAfter(to);
         day = DateTime(day.year, day.month, day.day + 1)) {
       final index = _days[_dayKey(day)];
       if (index == null) continue;
+      final corrections = day.weekday <= DateTime.friday && _fullDay[index] ? _corrections : null;
       final trips = _timetables[index];
       for (var i = 0; i + 1 < trips.length; i += 2) {
         final pattern = _patterns[trips[i]];
         for (final offset in pattern.offsetsAt[stopRef] ?? const <int>[]) {
           // Wall-clock minutes, so it stays right across a DST change.
-          final time = DateTime(day.year, day.month, day.day, 0, trips[i + 1] + offset);
-          if (time.isBefore(from) || time.isAfter(to)) continue;
+          final minute = trips[i + 1] + offset;
+          final time = DateTime(day.year, day.month, day.day, 0, minute);
+          final usually = corrections?.minutes(pattern.line, pattern.destination, stopRef, minute) ?? 0;
+          final expected = usually == 0 ? time : DateTime(day.year, day.month, day.day, 0, minute + usually);
+          if (expected.isBefore(from) || expected.isAfter(to)) continue;
           out.add(Arrival(
             lineRef: pattern.line,
             lineName: '',
-            expected: time,
+            expected: expected,
             aimed: time,
             vehicleId: '',
             directionName: pattern.destination,
@@ -174,6 +199,56 @@ class _Pattern {
   final Map<String, List<int>> offsetsAt;
 }
 
+/// How early or late the city buses really run against the timetable, per
+/// line, destination, stop and hour: measured from their positions on
+/// weekdays by tool/build_corrections.py (assets/schedule_corrections.json).
+/// Line 10, for one, passes Pº. San Vicente 101 some 7 minutes before its
+/// timetabled time in the morning.
+class ScheduleCorrections {
+  ScheduleCorrections._(this._byStop);
+
+  factory ScheduleCorrections.parse(String source) {
+    final j = jsonDecode(source) as Map<String, dynamic>;
+    final byStop = <String, (int, List<int?>)>{};
+    for (final MapEntry(key: line, value: destinations) in (j['lines'] as Map<String, dynamic>).entries) {
+      for (final MapEntry(key: destination, value: stops) in (destinations as Map<String, dynamic>).entries) {
+        for (final MapEntry(key: stop, value: hours) in (stops as Map<String, dynamic>).entries) {
+          final list = hours as List;
+          byStop['$line|$destination|$stop'] = (list.first as int, [for (final m in list.skip(1)) m as int?]);
+        }
+      }
+    }
+    return ScheduleCorrections._(byStop);
+  }
+
+  /// "line|destination|stop" -> (first hour, minutes per hour from it; null
+  /// where not known).
+  final Map<String, (int, List<int?>)> _byStop;
+
+  /// Minutes to add to [line]'s timetabled time at [stop], [minute] minutes
+  /// past the service day's midnight: negative when it usually comes early.
+  /// Each hour's value holds at its middle, with straight lines between
+  /// them, and the first or last one before or after them all.
+  int minutes(String line, String destination, String stop, int minute) {
+    final entry = _byStop['$line|$destination|$stop'];
+    if (entry == null) return 0;
+    final (first, values) = entry;
+    final known = [
+      for (var i = 0; i < values.length; i++)
+        if (values[i] != null) (first + i, values[i]!),
+    ];
+    if (known.isEmpty) return 0;
+    final x = minute / 60 - 0.5;
+    if (x <= known.first.$1) return known.first.$2;
+    if (x >= known.last.$1) return known.last.$2;
+    final hi = known.indexWhere((k) => k.$1 >= x);
+    final (h1, m1) = known[hi - 1];
+    final (h2, m2) = known[hi];
+    if (h2 - h1 > 2) return x - h1 <= h2 - x ? m1 : m2;
+    return (m1 + (m2 - m1) * (x - h1) / (h2 - h1)).round();
+  }
+}
+
 /// A stop further along the routes through another one: the place to see
 /// which of a line's buses have already gone past that one.
 class StopAhead {
@@ -205,6 +280,10 @@ const earlyMargin = Duration(minutes: 10);
 /// A scheduled bus can't overtake a late one ahead of it either, so it
 /// inherits the lateness of live buses timetabled before it in the same
 /// direction ([Arrival.delay]).
+///
+/// Trips are told apart by their timetabled times ([Arrival.aimed]); a
+/// scheduled bus's [Arrival.expected] is when it usually comes
+/// ([ScheduleCorrections]).
 List<Arrival> mergeSchedule(
   List<Arrival> live,
   List<Arrival> scheduled, {
@@ -219,7 +298,7 @@ List<Arrival> mergeSchedule(
           !live.any((bus) =>
               bus.directionKey == s.directionKey &&
               bus.aimed != null &&
-              bus.aimed!.difference(s.expected) > const Duration(minutes: 2)))
+              bus.aimed!.difference(s.aimed ?? s.expected) > const Duration(minutes: 2)))
         s,
   ];
   // A trip still live can be among [passed] too, when it's at the stop.
@@ -227,24 +306,26 @@ List<Arrival> mergeSchedule(
     final aimed = bus.aimed;
     if (aimed == null) continue;
     final i = remaining.indexWhere(
-        (s) => s.lineRef == bus.lineRef && s.expected.difference(aimed).inSeconds.abs() <= 120);
+        (s) => s.lineRef == bus.lineRef && (s.aimed ?? s.expected).difference(aimed).inSeconds.abs() <= 120);
     if (i >= 0) remaining.removeAt(i);
   }
   final shown = <String, int>{};
   final kept = <Arrival>[];
   for (final s in remaining) {
     if ((shown[s.directionKey] = (shown[s.directionKey] ?? 0) + 1) > perDirection) continue;
-    final late = _lateness(live, s);
+    final late = _lateness(live, s, scheduled);
+    final expected = late == null ? s.expected : s.expected.add(late);
     kept.add(late == null
         ? s
         : Arrival(
             lineRef: s.lineRef,
             lineName: s.lineName,
-            expected: s.expected.add(late),
+            expected: expected,
             aimed: s.aimed,
             vehicleId: s.vehicleId,
             directionName: s.directionName,
-            delay: late,
+            // Against the timetable, like a live bus's.
+            delay: expected.difference(s.aimed ?? s.expected),
             scheduled: true,
           ));
   }
@@ -252,13 +333,21 @@ List<Arrival> mergeSchedule(
 }
 
 /// How late the live buses timetabled before [s] in its direction run (the
-/// most of them), when that's more than a minute.
-Duration? _lateness(List<Arrival> live, Arrival s) {
+/// most of them), when that's more than a minute: against when they usually
+/// come, their trip's time among [scheduled], or else the timetabled one.
+Duration? _lateness(List<Arrival> live, Arrival s, List<Arrival> scheduled) {
   Duration? most;
   for (final bus in live) {
     final aimed = bus.aimed;
-    if (aimed == null || bus.directionKey != s.directionKey || aimed.isAfter(s.expected)) continue;
-    final late = bus.expected.difference(aimed);
+    if (aimed == null || bus.directionKey != s.directionKey || aimed.isAfter(s.aimed ?? s.expected)) continue;
+    var usually = aimed;
+    for (final trip in scheduled) {
+      if (trip.lineRef == bus.lineRef && trip.aimed != null && trip.aimed!.difference(aimed).inSeconds.abs() <= 120) {
+        usually = trip.expected;
+        break;
+      }
+    }
+    final late = bus.expected.difference(usually);
     if (most == null || late > most) most = late;
   }
   return most != null && most > const Duration(minutes: 1) ? most : null;

@@ -411,7 +411,13 @@ class AppState extends ChangeNotifier {
     }
     _directionsAtStop = atStop;
     try {
-      schedule = BusSchedule.parse(await rootBundle.loadString('assets/schedule.json'));
+      String? corrections;
+      try {
+        corrections = await rootBundle.loadString('assets/schedule_corrections.json');
+      } catch (_) {
+        // Timetabled times as they are.
+      }
+      schedule = BusSchedule.parse(await rootBundle.loadString('assets/schedule.json'), corrections: corrections);
     } catch (_) {
       // No timetable: stops show live arrivals only.
     }

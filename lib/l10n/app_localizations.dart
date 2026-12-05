@@ -310,6 +310,18 @@ abstract class AppLocalizations {
   /// **'{minutes} min early'**
   String minEarly(int minutes);
 
+  /// A timetabled bus that, measured on weekdays, usually comes this much before its timetabled time (the time shown already includes it).
+  ///
+  /// In en, this message translates to:
+  /// **'usually {minutes} min early'**
+  String usuallyEarly(int minutes);
+
+  /// A timetabled bus that usually comes this much after its timetabled time (the time shown already includes it).
+  ///
+  /// In en, this message translates to:
+  /// **'usually {minutes} min late'**
+  String usuallyLate(int minutes);
+
   /// No description provided for @walk.
   ///
   /// In en, this message translates to:

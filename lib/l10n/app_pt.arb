@@ -35,6 +35,8 @@
   "onTime": "no horário",
   "minLate": "{minutes} min atrasado",
   "minEarly": "{minutes} min adiantado",
+  "usuallyEarly": "costuma passar {minutes} min antes",
+  "usuallyLate": "costuma passar {minutes} min depois",
   "walk": "{minutes} min a pé",
   "today": "hoje",
   "tomorrow": "amanhã",

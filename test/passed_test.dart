@@ -50,7 +50,7 @@ void main() {
     aimedAhead = [for (var m = 1; m <= 15; m++) trip.add(Duration(minutes: m))]
         .firstWhere((t) => timetable.earlierCall('10', '39', ahead!, t) == trip);
 
-    bool shown() => state.arrivalsAt('39', const []).any((a) => a.scheduled && a.lineRef == '10' && a.expected == trip);
+    bool shown() => state.arrivalsAt('39', const []).any((a) => a.scheduled && a.lineRef == '10' && a.aimed == trip);
     expect(shown(), isTrue);
 
     // Listed at the stop ahead, but further from it than stop 39 is: it
@@ -128,7 +128,7 @@ void main() {
     final now = DateTime(2026, 12, 2, 13, 56);
     final state = AppState(clock: () => now, api: BusApi(client: MockClient((_) async => http.Response('{"data":[]}', 200))));
     await state.loadLocal();
-    bool shown(List<Arrival> live) => state.arrivalsAt('39', live).any((a) => a.scheduled && a.lineRef == '10' && a.expected == trip);
+    bool shown(List<Arrival> live) => state.arrivalsAt('39', live).any((a) => a.scheduled && a.lineRef == '10' && a.aimed == trip);
 
     // Lost far from the stop: maybe the feed's fault, so the timetable shows it.
     final far = Arrival.tryParse(bus('2500', trip))!;

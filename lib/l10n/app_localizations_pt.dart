@@ -133,6 +133,16 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String usuallyEarly(int minutes) {
+    return 'costuma passar $minutes min antes';
+  }
+
+  @override
+  String usuallyLate(int minutes) {
+    return 'costuma passar $minutes min depois';
+  }
+
+  @override
   String walk(int minutes) {
     return '$minutes min a pé';
   }
