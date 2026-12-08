@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts Android shows before the app sends its own (in its chosen
+     language): the favorites widget in the widget picker, and until the app
+     is first opened. -->
+<resources>
+    <string name="widget_label">Favorite stops</string>
+    <string name="widget_description">Next buses at your favorite stops</string>
+    <string name="widget_title">Favorites</string>
+    <string name="widget_refresh">Refresh</string>
+    <string name="widget_open_app">Open Buses de Salamanca once to show your favorite stops here.</string>
+    <!-- The sample buses in the widget picker's preview. -->
+    <string name="widget_preview_eta1">in 4 min</string>
+    <string name="widget_preview_eta2">in 9 min</string>
+    <string name="widget_preview_detail1">1.2 km away · then in 24 min</string>
+    <string name="widget_preview_detail2">2.6 km away</string>
+    <string name="widget_pick_title">Stops in this widget</string>
+    <string name="widget_all_favorites">All favorites</string>
+    <string name="widget_ok">OK</string>
+    <string name="widget_cancel">Cancel</string>
+    <string name="widget_often_note">Refreshes every minute. Allow \"Alarms &amp; reminders\" to refresh every 30 seconds.</string>
+    <string name="widget_allow">Allow</string>
+</resources>

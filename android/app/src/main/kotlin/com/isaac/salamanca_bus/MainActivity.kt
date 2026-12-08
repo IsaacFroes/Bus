@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
         const val EXTRA_OPEN_STOP = "openStop"
         private const val CHANNEL = "salamanca_bus/follow"
         private const val UPDATE_CHANNEL = "salamanca_bus/update"
+        private const val WIDGET_CHANNEL = "salamanca_bus/widget"
         private const val REQUEST_NOTIFICATIONS = 7
         private const val REQUEST_UPDATE_NOTIFICATIONS = 8
     }
@@ -86,6 +87,16 @@ class MainActivity : FlutterActivity() {
                     } else {
                         startUpdate(args, result)
                     }
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // The favorites, their names and texts for the home screen widget.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "save" -> {
+                    FavoritesWidget.save(this, call.arguments as String)
+                    result.success(null)
                 }
                 else -> result.notImplemented()
             }

@@ -179,6 +179,31 @@
       }
     }
   },
+  "widgetUpdated": "Updated {time}",
+  "@widgetUpdated": {
+    "description": "In the home screen widget: when its arrivals were fetched.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetPickTitle": "Stops in this widget",
+  "@widgetPickTitle": {
+    "description": "Title of the screen that picks which favorite stops a home screen widget shows."
+  },
+  "widgetAllFavorites": "All favorites",
+  "@widgetAllFavorites": {
+    "description": "In that screen: show every favorite stop, also ones added later."
+  },
+  "widgetOftenNote": "Refreshes every minute. Allow \"Alarms & reminders\" to refresh every 30 seconds.",
+  "@widgetOftenNote": {
+    "description": "In the widget stop picker, while the Android permission Alarms & reminders is off; use the name Android shows for it in your language."
+  },
+  "widgetAllow": "Allow",
+  "@widgetAllow": {
+    "description": "Button opening that Android setting."
+  },
   "noFavoritesTitle": "No favorite stops yet",
   "noFavoritesBody": "Tap the star on any stop to see its next buses here.",
   "stopsNearby": "Stops nearby",

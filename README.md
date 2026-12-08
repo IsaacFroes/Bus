@@ -84,6 +84,12 @@ saves battery.
 
 ### And also
 
+- **A home screen widget** (Android). Long-press the home screen, tap Widgets and add
+  "Favorite stops". It shows the next buses at your favorite stops, or only the ones you pick
+  for it, so you can have one for home and one for work. Tap a stop to open it in the app. On
+  Android 12 and later, long-press it and tap the pencil to change its stops. It refreshes every
+  minute while the screen is on, or every 30 seconds if you allow "Alarms & reminders" (its stop
+  list has a button for it).
 - **The map works offline.** The city's map is built into the app, so only the live times need
   a connection.
 - **Updates itself** (Android). When there's a new version, a strip above the tabs offers it.
@@ -443,6 +449,33 @@ following a bus, and reopening from the notification all stay inside the bubble.
 
 A followed bus's notification opens its stop in the tab showing, but only pushes the page if that
 stop isn't already on top there (`StopPage.isRouteFor`).
+
+### Home screen widget
+
+`FavoritesWidget` (Kotlin, no plugin) is an app widget. The app sends it the favorites in order,
+their names, the line colours and its texts in the app's language, over the `salamanca_bus/widget`
+channel (`FavoritesWidgetSync` in [lib/favorites_widget.dart](lib/favorites_widget.dart)), whenever
+they change. The widget then fetches `/api/siri/arrivals?stop=N` itself, one request per stop any
+widget shows:
+- when it's added;
+- when its refresh button is tapped;
+- every 30 minutes (Android's shortest `updatePeriodMillis`);
+- while the screen is on and battery saver is off, from non-wakeup alarms: every 30 seconds when
+  the user allows exact alarms ("Alarms & reminders", `SCHEDULE_EXACT_ALARM`; each exact alarm
+  sets the next), or else every minute, the shortest repeating alarm Android allows. The widget's
+  stop picker has a button to that setting while it's off, and the first time OK is tapped there
+  with it off, it opens the setting itself (Android has no permission dialog for it). The widget
+  switches to 30 seconds as soon as it's allowed
+  (`ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`).
+
+It shows live buses only (no timetabled times), grouped by line and destination like Favorites, as
+many stops and rows as its size fits (it lays them out again when resized).
+
+`FavoritesWidgetConfigure` picks a widget's stops when it's added, and again from the widget's
+settings (`reconfigurable`, Android 12+). It runs in the launcher's task: launched into a task of
+its own, the launcher gets "cancelled" at once and drops the new widget. Picked stops that are no
+longer favorites are left out; with none left, the widget shows all favorites. Tested on the
+Android 16 emulator and on a Pixel 10 Pro XL with Android 17.
 
 ### City line directions
 

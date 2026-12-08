@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'app_state.dart';
+import 'favorites_widget.dart';
 import 'i18n.dart';
 import 'screens/home_shell.dart';
 import 'screens/stop_page.dart';
@@ -100,6 +101,8 @@ class SalamancaBusApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
+          // Keeps the home screen widget's favorites and texts up to date.
+          builder: (context, child) => FavoritesWidgetSync(child: child!),
           home: const HomeShell(),
         ),
       ),

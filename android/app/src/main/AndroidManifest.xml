@@ -13,6 +13,9 @@
     <!-- Android 12+: once the app installed itself, later updates need no
          confirmation (granted at install, no dialog). -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- The home screen widget refreshing every 30 s while the screen is on
+         (FavoritesWidget); the user allows it in "Alarms & reminders". -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <application
         android:label="Buses de Salamanca"
         android:name="${applicationName}"
@@ -52,6 +55,29 @@
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
+        </receiver>
+        <!-- Home screen widget with the favorite stops' next buses. -->
+        <!-- Its picker: in the launcher's task, which waits for its answer. -->
+        <activity
+            android:name=".FavoritesWidgetConfigure"
+            android:exported="true"
+            android:theme="@style/WidgetConfigureTheme">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <receiver
+            android:name=".FavoritesWidget"
+            android:exported="false"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <!-- "Alarms & reminders" allowed: it refreshes every 30 s. -->
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/favorites_widget_info" />
         </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

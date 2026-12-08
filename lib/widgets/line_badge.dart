@@ -26,6 +26,9 @@ class LineColors {
     '92': Color(0xFF37474F),
   };
 
+  /// The lines with a colour of their own.
+  static Iterable<String> get lines => _palette.keys;
+
   static Color of(String lineRef) => _palette[lineRef] ?? const Color(0xFF757575);
 
   static Color onColor(String lineRef) => textOn(of(lineRef));

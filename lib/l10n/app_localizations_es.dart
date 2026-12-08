@@ -202,6 +202,24 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String widgetUpdated(String time) {
+    return 'Actualizado $time';
+  }
+
+  @override
+  String get widgetPickTitle => 'Paradas en este widget';
+
+  @override
+  String get widgetAllFavorites => 'Todos los favoritos';
+
+  @override
+  String get widgetOftenNote =>
+      'Se actualiza cada minuto. Permite \"Alarmas y recordatorios\" para que se actualice cada 30 segundos.';
+
+  @override
+  String get widgetAllow => 'Permitir';
+
+  @override
   String get noFavoritesTitle => 'Aún no tienes paradas favoritas';
 
   @override

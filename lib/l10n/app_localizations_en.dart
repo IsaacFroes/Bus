@@ -200,6 +200,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String widgetUpdated(String time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String get widgetPickTitle => 'Stops in this widget';
+
+  @override
+  String get widgetAllFavorites => 'All favorites';
+
+  @override
+  String get widgetOftenNote =>
+      'Refreshes every minute. Allow \"Alarms & reminders\" to refresh every 30 seconds.';
+
+  @override
+  String get widgetAllow => 'Allow';
+
+  @override
   String get noFavoritesTitle => 'No favorite stops yet';
 
   @override

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">Paradas favoritas</string>
+    <string name="widget_description">Próximos autobuses en tus paradas favoritas</string>
+    <string name="widget_title">Favoritos</string>
+    <string name="widget_refresh">Actualizar</string>
+    <string name="widget_open_app">Abre Buses de Salamanca una vez para ver aquí tus paradas favoritas.</string>
+    <string name="widget_preview_eta1">en 4 min</string>
+    <string name="widget_preview_eta2">en 9 min</string>
+    <string name="widget_preview_detail1">a 1.2 km · luego en 24 min</string>
+    <string name="widget_preview_detail2">a 2.6 km</string>
+    <string name="widget_pick_title">Paradas en este widget</string>
+    <string name="widget_all_favorites">Todos los favoritos</string>
+    <string name="widget_ok">Aceptar</string>
+    <string name="widget_cancel">Cancelar</string>
+    <string name="widget_often_note">Se actualiza cada minuto. Permite \"Alarmas y recordatorios\" para que se actualice cada 30 segundos.</string>
+    <string name="widget_allow">Permitir</string>
+</resources>

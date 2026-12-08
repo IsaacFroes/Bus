@@ -406,6 +406,36 @@ abstract class AppLocalizations {
   /// **'Removed {name}'**
   String removedStop(String name);
 
+  /// In the home screen widget: when its arrivals were fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String widgetUpdated(String time);
+
+  /// Title of the screen that picks which favorite stops a home screen widget shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops in this widget'**
+  String get widgetPickTitle;
+
+  /// In that screen: show every favorite stop, also ones added later.
+  ///
+  /// In en, this message translates to:
+  /// **'All favorites'**
+  String get widgetAllFavorites;
+
+  /// In the widget stop picker, while the Android permission Alarms & reminders is off; use the name Android shows for it in your language.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshes every minute. Allow \"Alarms & reminders\" to refresh every 30 seconds.'**
+  String get widgetOftenNote;
+
+  /// Button opening that Android setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get widgetAllow;
+
   /// No description provided for @noFavoritesTitle.
   ///
   /// In en, this message translates to:

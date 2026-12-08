@@ -158,6 +158,8 @@ class UpdateReceiver : BroadcastReceiver() {
 class PackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        // The widget's auto-refresh alarm doesn't survive the update.
+        FavoritesWidget.restart(context)
         val prefs = context.getSharedPreferences(AppUpdater.PREFS, Context.MODE_PRIVATE)
         // Only for updates the app installed itself.
         if (!prefs.getBoolean("expecting", false)) return
