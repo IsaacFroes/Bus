@@ -647,3 +647,11 @@ lib/
   screens/          favorites, nearby, lines, line detail, stop detail, live map, search
   widgets/          map helpers, line badges, arrival rows, auto-refresh
 ```
+
+## License
+
+The app's code is under the [MIT License](LICENSE). The rest keeps its own terms:
+- the fonts and Noto Emoji drawings: SIL Open Font License or Apache License 2.0, with the texts in `assets/licenses`;
+- the timetable: the Ministry of Transport's open data licence, which requires the credit "Powered by MITRAMS";
+- the maps: © OpenStreetMap contributors, under the ODbL;
+- live arrivals and bus positions: Salamanca de Transportes, which the app reads but doesn't own.
